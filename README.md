@@ -37,6 +37,16 @@ description.tagProperties[.title] = "New Title"
 try description.save(dirtyFlags: [.tags])
 ```
 
+## Concurrency
+
+Swift 6 language mode with strict concurrency checking.
+
+- Parsing a `MetaAudioFileDescription` is `async`; reading `TagProperties` and every save are
+  synchronous and do their file I/O on the calling thread, so keep them off the main actor.
+- The TagLib bridge keeps no shared state: each call opens the file, works on it and closes it
+  before returning, so different files can be read and written concurrently. Saves to the same file
+  are not coordinated; serialize them per file.
+
 ## Notes
 
 - A save writes only what its dirty flags name. A part that could not be read is never written
