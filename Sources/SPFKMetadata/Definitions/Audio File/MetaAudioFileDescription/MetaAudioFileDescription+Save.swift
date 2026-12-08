@@ -49,6 +49,10 @@ extension MetaAudioFileDescription {
 
         var failed = try writeContainer(writable, storedXMPPacket: storedXMPPacket)
 
+        if writable.contains(.tags), !failed.contains(.tags) {
+            riffInfoFields?.tagsToMirror = nil
+        }
+
         #if os(macOS)
             do {
                 try urlProperties.finishSave(at: url)

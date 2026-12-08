@@ -61,6 +61,17 @@ extension TagProperties {
         return mirror
     }
 
+    /// The INFO fields of `keys` that these tags hold, keyed by ID.
+    func infoMirror(of keys: Set<TagKey>?) -> [String: String] {
+        var mirror: [String: String] = [:]
+
+        for key in keys ?? [] {
+            if let frame = key.infoFrame, let value = tags[key], value.isNotEmpty { mirror[frame.value] = value }
+        }
+
+        return mirror
+    }
+
     /// The INFO writes that take the file's mapped fields from `stored` to these tags: each tag
     /// that differs writes its primary field and removes its alternates, and an absent tag
     /// removes its field. Every other mapped field is left as the file has it.
@@ -138,7 +149,7 @@ extension WaveFileC {
         let storedID3 = file.id3Properties as? [String: String] ?? [:]
 
         let tags = infoFields == nil ? tags.removingCustomTags(namingFieldsIn: storedFields, storedID3: storedID3) : tags
-        let fieldChanges = infoFields?.infoChanges(from: storedFields) ?? [:]
+        let fieldChanges = (infoFields?.infoChanges(from: storedFields) ?? [:]).merging(tags.infoMirror(of: infoFields?.tagsToMirror)) { $1 }
 
         var storedText = stored.data
         var text = tags.data
