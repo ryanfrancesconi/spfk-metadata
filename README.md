@@ -20,6 +20,7 @@ WAV, AIFF, FLAC, Ogg, Opus, MP4, M4A, Matroska and WebM.
 - Markers and chapters
 - BEXT and iXML in WAV chunks and FLAC APPLICATION blocks
 - A stored XMP packet, kept, replaced or removed as bytes
+- `StoredAudioMetadata` reads each container apart, a WAV's ID3 tag and INFO list separately
 - `MetaAudioFileDescription` parses all of the above into one `Codable` value and saves only the
   parts marked as changed
 
