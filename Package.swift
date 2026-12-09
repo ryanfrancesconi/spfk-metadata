@@ -77,7 +77,6 @@ let package = Package(
                 .product(name: "SPFKVideo", package: "spfk-video"),
             ],
             swiftSettings: [
-                .swiftLanguageMode(.v5),
                 .unsafeFlags(["-strict-concurrency=complete"]),
             ],
         ),
