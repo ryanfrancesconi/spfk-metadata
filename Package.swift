@@ -76,9 +76,6 @@ let package = Package(
                 .product(name: "SPFKTesting", package: "spfk-testing"),
                 .product(name: "SPFKVideo", package: "spfk-video"),
             ],
-            swiftSettings: [
-                .unsafeFlags(["-strict-concurrency=complete"]),
-            ],
         ),
     ],
     cxxLanguageStandard: .cxx20
