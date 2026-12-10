@@ -107,19 +107,6 @@ final class VideoContainerMarkerTests {
         let session = try #require(
             AVAssetExportSession(asset: AVURLAsset(url: source), presetName: AVAssetExportPresetPassthrough)
         )
-        session.outputURL = output
-        session.outputFileType = outputFileType
-
-        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
-            session.exportAsynchronously { c.resume() }
-        }
-
-        guard session.status == .completed else {
-            throw NSError(
-                domain: "VideoContainerMarkerTests",
-                code: 1,
-                userInfo: [NSLocalizedDescriptionKey: session.error?.localizedDescription ?? "export failed"]
-            )
-        }
+        try await session.export(to: output, as: outputFileType)
     }
 }
