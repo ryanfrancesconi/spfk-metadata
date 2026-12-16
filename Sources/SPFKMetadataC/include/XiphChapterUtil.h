@@ -10,6 +10,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// for a region `CHAPTER000END`. Without an END, a chapter ends where the next begins.
 @interface XiphChapterUtil : NSObject
 
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+
 /// In chapter-number order; empty when it isn't Xiph or has no chapters. Nil when the file can't be opened.
 + (nullable NSArray *)read:(NSString *)path;
 

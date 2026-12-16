@@ -15,6 +15,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// go through the generic paths.
 @interface FlacFileC : NSObject
 
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+
 /// Set by `load`.
 @property(nullable, nonatomic) TagAudioPropertiesC *audioPropertiesC;
 

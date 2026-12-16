@@ -23,6 +23,9 @@ typedef NS_OPTIONS(NSUInteger, WaveFileComponents) {
 /// A RIFF, RF64 or BW64 WAVE's INFO, ID3, BEXT, iXML, artwork and markers through TagLib.
 @interface WaveFileC : NSObject
 
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+
 /// Set by `load`.
 @property(nullable, nonatomic) TagAudioPropertiesC *audioPropertiesC;
 
@@ -79,8 +82,6 @@ typedef NS_OPTIONS(NSUInteger, WaveFileComponents) {
 /// Default false, which keeps the stored packet. With true, `save` replaces it with `xmpPacket`,
 /// removing the chunk when nil.
 @property(nonatomic) bool xmpNeedsSave;
-
-- (instancetype)init;
 
 - (instancetype)initWithPath:(nonnull NSString *)path;
 

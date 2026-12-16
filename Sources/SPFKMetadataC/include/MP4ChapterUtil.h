@@ -10,6 +10,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Neither stores an end time, so a chapter ends where the next begins and the last at 0.
 @interface MP4ChapterUtil : NSObject
 
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+
 /// Empty when it has no chapters; nil when the file can't be opened.
 + (nullable NSArray *)read:(NSString *)path;
 

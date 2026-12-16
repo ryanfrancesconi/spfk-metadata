@@ -27,8 +27,9 @@
 using namespace std;
 using namespace TagLib;
 
-- (instancetype)init {
+- (instancetype)initWithPath:(nonnull NSString *)path {
     self = [super init];
+    _path = path;
     _id3Properties = [[NSMutableDictionary alloc] init];
     _infoDictionary = [[NSMutableDictionary alloc] init];
     _dispPayloads = @[];
@@ -39,13 +40,6 @@ using namespace TagLib;
     _iXMLNeedsSave = true;
     _markersNeedsSave = true;
     _artworkNeedsSave = true;
-
-    return self;
-}
-
-- (instancetype)initWithPath:(nonnull NSString *)path {
-    self = [self init];
-    _path = path;
 
     return self;
 }

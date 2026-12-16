@@ -9,6 +9,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Path-based TagLib operations; each call opens the file itself.
 @interface TagLibBridge : NSObject
 
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+
 /// Keyed by TagLib property name, with `"RATING"` added and Xiph chapter fields left out. Nil when
 /// the file can't be opened.
 + (nullable NSMutableDictionary *)getProperties:(NSString *)path;

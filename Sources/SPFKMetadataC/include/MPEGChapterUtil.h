@@ -9,6 +9,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// MP3 chapters as ID3v2 CHAP frames, named by an embedded TIT2 or else the element ID.
 @interface MPEGChapterUtil : NSObject
 
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+
 /// In frame order; empty when it isn't MPEG or has no ID3v2 tag. Nil when the file can't be opened.
 + (nullable NSArray *)read:(NSString *)path;
 

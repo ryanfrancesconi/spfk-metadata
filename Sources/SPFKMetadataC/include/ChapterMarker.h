@@ -7,6 +7,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// A chapter as the MP3, MP4 and Xiph chapter utilities read and write it. Times in seconds.
 @interface ChapterMarker : NSObject
 
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+
 @property(nonatomic, strong, nullable) NSString *name;
 
 @property(nonatomic) NSTimeInterval startTime;

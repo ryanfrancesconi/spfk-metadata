@@ -19,6 +19,9 @@ typedef NS_ENUM(NSInteger, TagPictureReadResult) {
 /// Embedded artwork through TagLib's PICTURE complex property, in any container that has one.
 @interface TagPicture : NSObject
 
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+
 @property(nullable, nonatomic) TagPictureRef *pictureRef;
 
 - (nullable instancetype)initWithPicture:(nonnull TagPictureRef *)pictureRef;

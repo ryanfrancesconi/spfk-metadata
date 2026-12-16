@@ -15,6 +15,9 @@ static const int TagRatingMaxStars = 5;
 /// dictionary's `"RATING"` key, which is what `TagProperties` reads; prefer that.
 @interface TagRating : NSObject
 
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+
 /// 0-5, or -1 when nothing is stored, the container has no rating, or the file can't be opened.
 + (int)read:(nonnull NSString *)path;
 

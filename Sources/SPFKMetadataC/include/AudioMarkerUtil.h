@@ -11,6 +11,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Wave64 go through Core Audio's `kAudioFilePropertyMarkerList`.
 @interface AudioMarkerUtil : NSObject
 
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+
 /// Empty when there are none; nil when the file or its marker list can't be read.
 + (nullable NSArray *)read:(NSURL *)url;
 

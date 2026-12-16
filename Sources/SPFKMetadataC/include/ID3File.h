@@ -10,6 +10,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// TXXX included.
 @interface ID3File : NSObject
 
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+
 /// Keyed by frame ID ("TIT2"), a TXXX by its description.
 @property(nullable, nonatomic) NSMutableDictionary *dictionary;
 

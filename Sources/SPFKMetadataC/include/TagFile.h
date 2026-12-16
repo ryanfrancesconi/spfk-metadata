@@ -12,6 +12,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Any TagLib format's tags as a dictionary keyed by property name.
 @interface TagFile : NSObject
 
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+
 /// Set by `load`.
 @property(nullable, nonatomic) TagAudioPropertiesC *audioProperties;
 

@@ -9,6 +9,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Artwork carried across the Swift/ObjC boundary. Owns a retain on `cgImage`, released on dealloc.
 @interface TagPictureRef : NSObject
 
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+
 @property(nonatomic, readonly) CGImageRef cgImage;
 
 @property(nonatomic, strong, nullable) NSString *pictureDescription;

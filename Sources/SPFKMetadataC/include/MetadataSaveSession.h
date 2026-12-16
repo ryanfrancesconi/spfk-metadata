@@ -8,6 +8,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// and `save` writes them all at once, moving any audio they displace at most once.
 @interface MetadataSaveSession : NSObject
 
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+
 /// Nil when TagLib cannot open the file for writing.
 - (nullable instancetype)initWithPath:(NSString *)path;
 

@@ -20,6 +20,9 @@ extern TagFileTypeDef kTagFileTypeWebm;
 
 @interface TagFileType : NSObject
 
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+
 /// The lowercased extension (`wave`/`bwf` → wav, any `aif*` → aif), returned whether TagLib knows it
 /// or not. Only an extensionless file is sniffed, and only that case returns nil.
 + (nullable TagFileTypeDef)detectType:(NSString *)path;
