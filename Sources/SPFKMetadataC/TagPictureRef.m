@@ -7,7 +7,7 @@
 #import "TagImageDecoding.h"
 #import "TagPictureRef.h"
 
-CGImageRef TagCreateImage(NSData *data) {
+CGImageRef tagCreateImage(NSData *data) {
     CFDataRef cfData = (__bridge CFDataRef)data;
     CGImageRef image = NULL;
 
@@ -81,7 +81,7 @@ CGImageRef TagCreateImage(NSData *data) {
     if (!data)
         return nil;
 
-    _cgImage = TagCreateImage(data);
+    _cgImage = tagCreateImage(data);
 
     if (!_cgImage)
         return nil;

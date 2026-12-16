@@ -11,7 +11,7 @@ extern "C" {
 
 /// +1 image, or NULL. CGImageSource first; the JPEG and PNG decoders accept some marginal input it
 /// rejects.
-CGImageRef _Nullable TagCreateImage(NSData *_Nonnull data);
+CGImageRef _Nullable tagCreateImage(NSData *_Nonnull data);
 
 #ifdef __cplusplus
 }

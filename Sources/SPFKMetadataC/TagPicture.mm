@@ -48,7 +48,7 @@ static TagPictureRef *_Nullable buildPictureRef(const VariantMap &picture) {
     ByteVector pictureData = picture.value(dataKey).toByteVector();
     NSData *nsData = [[NSData alloc] initWithBytes:pictureData.data() length:pictureData.size()];
 
-    CGImageRef imageRef = TagCreateImage(nsData);
+    CGImageRef imageRef = tagCreateImage(nsData);
 
     if (!imageRef)
         return nil;
