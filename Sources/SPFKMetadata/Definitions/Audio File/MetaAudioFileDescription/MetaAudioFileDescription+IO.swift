@@ -164,7 +164,7 @@ extension MetaAudioFileDescription {
             tagFile.dictionary = tagProperties.tagLibPropertyMap
             storedXMPPacket.apply { tagFile.xmpNeedsSave = true; tagFile.xmpPacket = $0 }
 
-            if !tagFile.write(toFileRef: session.fileRef) {
+            if !tagFile.write(to: session) {
                 failed.insert(.rating)
             }
         }
@@ -175,7 +175,7 @@ extension MetaAudioFileDescription {
             flacFile.bextDescription = bextDescription
             flacFile.iXML = iXMLMetadata
 
-            if stored.read(fromFile: session.file) {
+            if stored.read(from: session) {
                 flacFile.bextNeedsSave = bextDiffers(from: stored.parsedBEXT)
                 flacFile.iXMLNeedsSave = !IXMLMetadata.isUnedited(iXMLMetadata, stored: stored.iXML)
             }
@@ -183,13 +183,13 @@ extension MetaAudioFileDescription {
             flacFile.bextNeedsSave = flacFile.bextNeedsSave && writable.contains(.bext)
             flacFile.iXMLNeedsSave = flacFile.iXMLNeedsSave && writable.contains(.ixml)
 
-            if !flacFile.write(toFile: session.file) {
+            if !flacFile.write(to: session) {
                 if flacFile.bextNeedsSave { failed.insert(.bext) }
                 if flacFile.iXMLNeedsSave { failed.insert(.ixml) }
             }
         }
 
-        if artworkNeedsSave, !TagPicture.write(pictureRefToWrite, toFileRef: session.fileRef) {
+        if artworkNeedsSave, !TagPicture.write(pictureRefToWrite, to: session) {
             failed.insert(.artwork)
         }
 
@@ -289,11 +289,11 @@ extension MetaAudioFileDescription {
     private func saveMarkers(into session: MetadataSaveSession) -> Bool? {
         switch fileType?.markerStorage {
         case .id3Chapters:
-            MPEGChapterUtil.write(markerCollection.colorEncodedChapterMarkers, toFile: session.file)
+            MPEGChapterUtil.write(markerCollection.colorEncodedChapterMarkers, to: session)
         case .mp4Chapters:
-            MP4ChapterUtil.write(markerCollection.fileEncodedChapterMarkers, toFile: session.file)
+            MP4ChapterUtil.write(markerCollection.fileEncodedChapterMarkers, to: session)
         case .xiphChapters:
-            XiphChapterUtil.write(markerCollection.colorEncodedChapterMarkers, toFile: session.file)
+            XiphChapterUtil.write(markerCollection.colorEncodedChapterMarkers, to: session)
         case .aiffMarks:
             setAIFFMarkers(in: session)
         case .riffCues, .coreAudio, nil:

@@ -25,7 +25,7 @@ final class MetadataSaveSessionTests: BinTestCase {
 
         let tagFile = TagFile(path: url.path)
         tagFile.dictionary = ["TITLE": "Session flushed"]
-        #expect(tagFile.write(toFileRef: session.fileRef))
+        #expect(tagFile.write(to: session))
         #expect(session.save())
 
         let title = try withExtendedLifetime(session) { try TagProperties(url: url)[.title] }

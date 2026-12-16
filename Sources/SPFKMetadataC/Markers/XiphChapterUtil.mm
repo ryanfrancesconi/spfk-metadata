@@ -16,6 +16,7 @@
 #import "ChapterMarker.h"
 #import "TagUtil.h"
 #import "XiphChapterUtil.h"
+#import "MetadataWriters+Internal.h"
 #import "FileSave.h"
 
 using namespace std;
@@ -159,16 +160,20 @@ static void removeAllChapterFields(Ogg::XiphComment *comment) {
         return false;
     }
 
-    return [self write:chapters toFile:fileRef.file()] && FileSave::save(fileRef.file());
+    return [self write:chapters toTagLibFile:fileRef.file()] && FileSave::save(fileRef.file());
 }
 
-+ (bool)write:(NSArray *)chapters toFile:(void *)opaqueFile {
++ (bool)write:(NSArray *)chapters toSession:(MetadataSaveSession *)session {
+    return [self write:chapters toTagLibFile:session.tagLibFile];
+}
+
++ (bool)write:(NSArray *)chapters toTagLibFile:(File *)file {
     // CHAPTER000 to CHAPTER999: readers take three digits, so a fourth would rename an earlier chapter.
     if (chapters.count > 1000) {
         return false;
     }
 
-    Ogg::XiphComment *comment = TagUtil::xiphComment(static_cast<File *>(opaqueFile), /* create */ true);
+    Ogg::XiphComment *comment = TagUtil::xiphComment(file, /* create */ true);
 
     if (!comment) {
         return false;

@@ -19,6 +19,7 @@
 #import "TagUtil.h"
 #import "IFFChunkPlanner.h"
 #import "WaveFileC.h"
+#import "MetadataWriters+Internal.h"
 #import "WaveMarkerChunks.h"
 
 @implementation WaveFileC
@@ -222,7 +223,7 @@ using namespace TagLib;
 
     TagFile *tagFile = [[TagFile alloc] initWithPath:_path];
     tagFile.dictionary = _id3Properties;
-    const bool written = [tagFile writeToFile:&file];
+    const bool written = [tagFile writeToTagLibFile:&file];
 
     RIFF::Info::Tag *info = file.InfoTag();
 

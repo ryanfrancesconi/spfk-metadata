@@ -4,6 +4,8 @@
 
 #import "TagPictureRef.h"
 
+@class MetadataSaveSession;
+
 NS_ASSUME_NONNULL_BEGIN
 
 /// Why `readPath:result:` returned what it did.
@@ -15,7 +17,6 @@ typedef NS_ENUM(NSInteger, TagPictureReadResult) {
 };
 
 /// Embedded artwork through TagLib's PICTURE complex property, in any container that has one.
-/// A caller already holding the file open uses `readFromTag:`/`write:toTag:`.
 @interface TagPicture : NSObject
 
 @property(nullable, nonatomic) TagPictureRef *pictureRef;
@@ -34,17 +35,9 @@ typedef NS_ENUM(NSInteger, TagPictureReadResult) {
 /// Nil removes the artwork. False only when the file can't be opened or the image can't be encoded.
 + (bool)write:(nullable TagPictureRef *)picture path:(nonnull NSString *)path;
 
-/// `write:path:`'s change, made to an open `TagLib::FileRef *` without saving it. False only when
-/// the image can't be encoded.
-+ (bool)write:(nullable TagPictureRef *)picture toFileRef:(nonnull void *)fileRef;
-
-// MARK: - Tag-based (uses an existing TagLib session)
-
-/// `tag` is a non-NULL `TagLib::Tag *`.
-+ (nullable TagPictureRef *)readFromTag:(nonnull void *)tag;
-
-/// `tag` is a non-NULL `TagLib::Tag *`; nil removes the artwork. Does not save.
-+ (bool)write:(nullable TagPictureRef *)picture toTag:(nonnull void *)tag;
+/// `write:path:`'s change, made to `session`'s file without saving it. False only when the image
+/// can't be encoded.
++ (bool)write:(nullable TagPictureRef *)picture toSession:(nonnull MetadataSaveSession *)session;
 
 @end
 

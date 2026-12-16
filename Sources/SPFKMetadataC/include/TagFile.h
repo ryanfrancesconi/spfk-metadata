@@ -5,6 +5,8 @@
 #import "TagAudioPropertiesC.h"
 #import <Foundation/Foundation.h>
 
+@class MetadataSaveSession;
+
 NS_ASSUME_NONNULL_BEGIN
 
 /// Any TagLib format's tags as a dictionary keyed by property name.
@@ -36,13 +38,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// a Xiph comment's chapter fields, which a chapter key in `dictionary` does not replace.
 - (bool)save;
 
-/// `save`'s changes, made to an open `TagLib::FileRef *` without saving it. False only when the
-/// rating cannot be written.
-- (bool)writeToFileRef:(void *)fileRef;
-
-/// `writeToFileRef:` on an open `TagLib::File *`. A WAV's ID3v2 tag alone is written, its
-/// pictures untouched; INFO is left to the caller.
-- (bool)writeToFile:(void *)file;
+/// `save`'s changes, made to `session`'s file without saving it. False only when the rating cannot
+/// be written.
+- (bool)writeToSession:(MetadataSaveSession *)session;
 
 @end
 

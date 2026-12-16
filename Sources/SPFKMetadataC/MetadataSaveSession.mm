@@ -15,6 +15,7 @@
 #import <taglib/tfilestream.h>
 
 #import "MetadataSaveSession.h"
+#import "MetadataWriters+Internal.h"
 #import "AIFFMarkerChunks.h"
 #import "FileSave.h"
 
@@ -65,11 +66,11 @@ static bool canSwapOn(const char *fileSystem) {
     _stream.reset();
 }
 
-- (void *)fileRef {
+- (FileRef *)tagLibFileRef {
     return _fileRef.get();
 }
 
-- (void *)file {
+- (File *)tagLibFile {
     return _fileRef->file();
 }
 

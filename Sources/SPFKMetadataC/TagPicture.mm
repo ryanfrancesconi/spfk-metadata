@@ -16,6 +16,7 @@
 #import "StringUtil.h"
 #import "TagImageDecoding.h"
 #import "TagPicture.h"
+#import "MetadataWriters+Internal.h"
 #import "TagPictureRef.h"
 #import "FileSave.h"
 
@@ -198,9 +199,7 @@ static void clearLegacyFlacXiphCommentPictures(FileRef &fileRef) {
 
 // MARK: - Tag-based (uses an existing TagLib session)
 
-+ (nullable TagPictureRef *)readFromTag:(nonnull void *)opaqueTag {
-    Tag *tag = static_cast<Tag *>(opaqueTag);
-
++ (nullable TagPictureRef *)readFromTag:(Tag *)tag {
     auto pictures = tag->complexProperties(pictureKey);
     if (pictures.isEmpty())
         return nil;
@@ -208,9 +207,7 @@ static void clearLegacyFlacXiphCommentPictures(FileRef &fileRef) {
     return buildPictureRef(artworkPicture(pictures));
 }
 
-+ (bool)write:(nullable TagPictureRef *)picture toTag:(nonnull void *)opaqueTag {
-    Tag *tag = static_cast<Tag *>(opaqueTag);
-
++ (bool)write:(nullable TagPictureRef *)picture toTag:(Tag *)tag {
     // Removing artwork clears every picture, so nothing else takes its place on screen.
     if (!picture) {
         tag->setComplexProperties(pictureKey, {});
@@ -265,11 +262,15 @@ static void clearLegacyFlacXiphCommentPictures(FileRef &fileRef) {
     if (fileRef.isNull())
         return false;
 
-    return [self write:picture toFileRef:&fileRef] && FileSave::save(fileRef.file());
+    return [self write:picture toTagLibFileRef:&fileRef] && FileSave::save(fileRef.file());
 }
 
-+ (bool)write:(nullable TagPictureRef *)picture toFileRef:(nonnull void *)opaqueFileRef {
-    FileRef &fileRef = *static_cast<FileRef *>(opaqueFileRef);
++ (bool)write:(nullable TagPictureRef *)picture toSession:(nonnull MetadataSaveSession *)session {
+    return [self write:picture toTagLibFileRef:session.tagLibFileRef];
+}
+
++ (bool)write:(nullable TagPictureRef *)picture toTagLibFileRef:(FileRef *)tagLibFileRef {
+    FileRef &fileRef = *tagLibFileRef;
 
     // Removing artwork clears every picture, so nothing else takes its place on screen.
     List<VariantMap> pictures;

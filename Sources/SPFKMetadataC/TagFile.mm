@@ -18,6 +18,7 @@
 #import "TagAudioPropertiesC.h"
 #import "TagUtil.h"
 #import "TagFile.h"
+#import "MetadataWriters+Internal.h"
 #import "TagLibBridge.h"
 #import "TagRating.h"
 #import "TagRatingFile.h"
@@ -123,15 +124,14 @@ using namespace TagLib;
         return false;
     }
 
-    return [self writeToFileRef:&fileRef] && FileSave::save(fileRef.file());
+    return [self writeToTagLibFile:fileRef.file()] && FileSave::save(fileRef.file());
 }
 
-- (bool)writeToFileRef:(void *)fileRef {
-    return [self writeToFile:static_cast<FileRef *>(fileRef)->file()];
+- (bool)writeToSession:(MetadataSaveSession *)session {
+    return [self writeToTagLibFile:session.tagLibFile];
 }
 
-- (bool)writeToFile:(void *)file {
-    File *f = static_cast<File *>(file);
+- (bool)writeToTagLibFile:(File *)f {
 
     // Kept out of the PropertyMap, where it would become a TXXX:RATING frame.
     int ratingStars = TagRatingFile::starsInDictionary(_dictionary);

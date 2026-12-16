@@ -7,6 +7,7 @@
 
 #import "BEXTDescriptionC.h"
 #import "FlacFileC.h"
+#import "MetadataWriters+Internal.h"
 #import "TagAudioPropertiesC.h"
 #import "FileSave.h"
 
@@ -30,11 +31,15 @@ using namespace TagLib;
         return false;
     }
 
-    return [self readFromFile:fileRef.file()];
+    return [self readFromTagLibFile:fileRef.file()];
 }
 
-- (bool)readFromFile:(void *)opaqueFile {
-    auto *flacFile = dynamic_cast<FLAC::File *>(static_cast<File *>(opaqueFile));
+- (bool)readFromSession:(MetadataSaveSession *)session {
+    return [self readFromTagLibFile:session.tagLibFile];
+}
+
+- (bool)readFromTagLibFile:(File *)file {
+    auto *flacFile = dynamic_cast<FLAC::File *>(file);
 
     if (!flacFile) {
         return false;
@@ -77,11 +82,15 @@ using namespace TagLib;
         return false;
     }
 
-    return [self writeToFile:fileRef.file()] && FileSave::save(fileRef.file());
+    return [self writeToTagLibFile:fileRef.file()] && FileSave::save(fileRef.file());
 }
 
-- (bool)writeToFile:(void *)opaqueFile {
-    auto *flacFile = dynamic_cast<FLAC::File *>(static_cast<File *>(opaqueFile));
+- (bool)writeToSession:(MetadataSaveSession *)session {
+    return [self writeToTagLibFile:session.tagLibFile];
+}
+
+- (bool)writeToTagLibFile:(File *)file {
+    auto *flacFile = dynamic_cast<FLAC::File *>(file);
 
     if (!flacFile) {
         cout << "FlacFileC: Not a FLAC file: " << _path.UTF8String << endl;

@@ -15,6 +15,7 @@
 
 #import "ChapterMarker.h"
 #import "MPEGChapterUtil.h"
+#import "MetadataWriters+Internal.h"
 #import "FileSave.h"
 #import <StringUtil.h>
 
@@ -107,11 +108,15 @@ static NSString *elementIDName(const ByteVector &elementID) {
         return false;
     }
 
-    return [self write:chapters toFile:fileRef.file()] && FileSave::save(fileRef.file());
+    return [self write:chapters toTagLibFile:fileRef.file()] && FileSave::save(fileRef.file());
 }
 
-+ (bool)write:(NSArray *)chapters toFile:(void *)opaqueFile {
-    MPEG::File *mpegFile = dynamic_cast<MPEG::File *>(static_cast<File *>(opaqueFile));
++ (bool)write:(NSArray *)chapters toSession:(MetadataSaveSession *)session {
+    return [self write:chapters toTagLibFile:session.tagLibFile];
+}
+
++ (bool)write:(NSArray *)chapters toTagLibFile:(File *)file {
+    MPEG::File *mpegFile = dynamic_cast<MPEG::File *>(file);
 
     if (!mpegFile) {
         cout << "setMP3Chapters: Not a MPEG File" << endl;

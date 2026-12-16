@@ -4,8 +4,10 @@
 
 #import <Foundation/Foundation.h>
 
-#include "BEXTDescriptionC.h"
-#include "TagAudioPropertiesC.h"
+#import "BEXTDescriptionC.h"
+#import "TagAudioPropertiesC.h"
+
+@class MetadataSaveSession;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -34,15 +36,14 @@ NS_ASSUME_NONNULL_BEGIN
 /// False when the file can't be opened or isn't FLAC.
 - (bool)load;
 
-/// `load` from an open `TagLib::File *`. False when it is not a FLAC file.
-- (bool)readFromFile:(void *)file;
+/// `load` from `session`'s file. False when it is not a FLAC file.
+- (bool)readFromSession:(MetadataSaveSession *)session;
 
 /// A nil property removes its block.
 - (bool)save;
 
-/// `save`'s change, made to an open `TagLib::File *` without saving it. False when it is not a FLAC
-/// file.
-- (bool)writeToFile:(void *)file;
+/// `save`'s change, made to `session`'s file without saving it. False when it is not a FLAC file.
+- (bool)writeToSession:(MetadataSaveSession *)session;
 
 @end
 

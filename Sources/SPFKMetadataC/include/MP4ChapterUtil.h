@@ -2,6 +2,8 @@
 
 #import <Foundation/Foundation.h>
 
+@class MetadataSaveSession;
+
 NS_ASSUME_NONNULL_BEGIN
 
 /// MP4-family chapters: a QuickTime chapter track, or a Nero `chpl` atom when there is no track.
@@ -14,8 +16,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// Writes a QuickTime chapter track, replacing the existing one.
 + (bool)write:(NSArray *)chapters to:(NSString *)path;
 
-/// `write:to:`'s change, made to an open `TagLib::File *` without saving it.
-+ (bool)write:(NSArray *)chapters toFile:(void *)file;
+/// `write:to:`'s change, made to `session`'s file without saving it.
++ (bool)write:(NSArray *)chapters toSession:(MetadataSaveSession *)session;
 
 /// Removes both the QuickTime track and the Nero atom.
 + (bool)remove:(NSString *)path;

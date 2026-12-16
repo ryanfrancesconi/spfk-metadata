@@ -4,9 +4,9 @@
 
 #import <Foundation/Foundation.h>
 
-#include "BEXTDescriptionC.h"
-#include "TagAudioPropertiesC.h"
-#include "TagPicture.h"
+#import "BEXTDescriptionC.h"
+#import "TagAudioPropertiesC.h"
+#import "TagPicture.h"
 
 NS_ASSUME_NONNULL_BEGIN
 

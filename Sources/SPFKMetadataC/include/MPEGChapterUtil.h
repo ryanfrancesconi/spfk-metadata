@@ -2,6 +2,8 @@
 
 #import <Foundation/Foundation.h>
 
+@class MetadataSaveSession;
+
 NS_ASSUME_NONNULL_BEGIN
 
 /// MP3 chapters as ID3v2 CHAP frames, named by an embedded TIT2 or else the element ID.
@@ -13,8 +15,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// Replaces every CHAP frame.
 + (bool)write:(NSArray *)chapters to:(NSString *)path;
 
-/// `write:to:`'s change, made to an open `TagLib::File *` without saving it.
-+ (bool)write:(NSArray *)chapters toFile:(void *)file;
+/// `write:to:`'s change, made to `session`'s file without saving it.
++ (bool)write:(NSArray *)chapters toSession:(MetadataSaveSession *)session;
 
 + (bool)remove:(NSString *)path;
 

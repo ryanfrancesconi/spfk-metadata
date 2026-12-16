@@ -7,6 +7,7 @@
 
 #import "ChapterMarker.h"
 #import "MP4ChapterUtil.h"
+#import "MetadataWriters+Internal.h"
 #import "FileSave.h"
 
 using namespace TagLib;
@@ -72,11 +73,15 @@ static NSTimeInterval chapterTimeToSeconds(long long chapterTime) {
         return false;
     }
 
-    return [self write:chapters toFile:&file] && FileSave::save(&file);
+    return [self write:chapters toTagLibFile:&file] && FileSave::save(&file);
 }
 
-+ (bool)write:(NSArray *)chapters toFile:(void *)opaqueFile {
-    auto *file = dynamic_cast<MP4::File *>(static_cast<TagLib::File *>(opaqueFile));
++ (bool)write:(NSArray *)chapters toSession:(MetadataSaveSession *)session {
+    return [self write:chapters toTagLibFile:session.tagLibFile];
+}
+
++ (bool)write:(NSArray *)chapters toTagLibFile:(TagLib::File *)tagLibFile {
+    auto *file = dynamic_cast<MP4::File *>(tagLibFile);
 
     if (!file) {
         return false;

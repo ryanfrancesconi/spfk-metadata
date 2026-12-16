@@ -43,7 +43,7 @@ final class TagFileWriteOrderTests: BinTestCase {
         let tagFile = TagFile(path: url.path)
         tagFile.dictionary = ["TITLE": "Edited", "RATING": "4"]
 
-        #expect(tagFile.write(toFileRef: session.fileRef) == false)
+        #expect(tagFile.write(to: session) == false)
         #expect(session.save())
 
         let onDisk = TagFile(path: url.path)

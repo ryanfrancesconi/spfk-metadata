@@ -4,15 +4,9 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// One TagLib open of a file for a save: each writer's `toFile:`/`toFileRef:` method changes it in
-/// memory, and `save` writes them all at once, moving any audio they displace at most once.
+/// One TagLib open of a file for a save: each writer's `toSession:` method changes it in memory,
+/// and `save` writes them all at once, moving any audio they displace at most once.
 @interface MetadataSaveSession : NSObject
-
-/// The `TagLib::FileRef *`, for the writers' `toFileRef:` methods.
-@property(nonatomic, readonly) void *fileRef;
-
-/// The `TagLib::File *`, for the writers' `toFile:` methods.
-@property(nonatomic, readonly) void *file;
 
 /// Nil when TagLib cannot open the file for writing.
 - (nullable instancetype)initWithPath:(NSString *)path;
