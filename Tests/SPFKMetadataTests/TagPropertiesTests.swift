@@ -11,7 +11,6 @@ import Testing
 
 @Suite
 class TagPropertiesTests: BinTestCase {
-    @available(macOS 12, iOS 16, *)
     @Test func benchmarkTagLib() async throws {
         _ = try ContinuousClock().measure {
             _ = try TagProperties(url: TestBundleResources.shared.mp3_id3)
