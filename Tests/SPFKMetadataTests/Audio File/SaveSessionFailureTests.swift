@@ -3,6 +3,7 @@
 import CoreGraphics
 import Foundation
 import SPFKBase
+import SPFKBaseTesting
 import SPFKMetadataBase
 import SPFKTesting
 import Testing

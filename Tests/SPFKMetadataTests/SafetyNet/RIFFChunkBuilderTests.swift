@@ -3,6 +3,7 @@
 import AVFoundation
 import Foundation
 import SPFKBase
+import SPFKBaseTesting
 import SPFKMetadataC
 import SPFKTesting
 import Testing

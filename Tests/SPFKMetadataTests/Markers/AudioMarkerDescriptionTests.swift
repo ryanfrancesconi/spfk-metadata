@@ -2,6 +2,7 @@
 
 import Foundation
 import SPFKBase
+import SPFKBaseTesting
 import SPFKMetadataBase
 import SPFKMetadataC
 import SPFKTesting

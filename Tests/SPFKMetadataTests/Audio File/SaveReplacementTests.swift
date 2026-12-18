@@ -5,6 +5,7 @@ import CoreGraphics
 import Darwin
 import Foundation
 import SPFKBase
+import SPFKBaseTesting
 import SPFKImage
 import SPFKMetadataBase
 import SPFKTesting

@@ -1,5 +1,6 @@
 import AVFoundation
 import SPFKBase
+import SPFKBaseTesting
 import SPFKImage
 @testable import SPFKMetadata
 import SPFKMetadataBase

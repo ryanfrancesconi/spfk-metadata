@@ -3,6 +3,7 @@
 import Foundation
 import ImageIO
 import SPFKBase
+import SPFKBaseTesting
 import SPFKMetadataBase
 import SPFKTesting
 import Testing

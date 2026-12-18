@@ -3,6 +3,7 @@
 import Foundation
 import SPFKBase
 @testable import SPFKMetadata
+import SPFKBaseTesting
 import SPFKMetadataBase
 import SPFKMetadataC
 import SPFKTesting

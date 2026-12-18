@@ -5,6 +5,7 @@ import Foundation
 import Numerics
 import SPFKBase
 @testable import SPFKMetadata
+import SPFKBaseTesting
 import SPFKMetadataBase
 import SPFKTesting
 import Testing

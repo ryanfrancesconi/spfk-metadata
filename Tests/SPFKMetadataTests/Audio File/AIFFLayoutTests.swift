@@ -5,6 +5,7 @@ import AVFoundation
 import CoreGraphics
 import Foundation
 import SPFKBase
+import SPFKBaseTesting
 import SPFKImage
 import SPFKMetadataBase
 import SPFKMetadataC

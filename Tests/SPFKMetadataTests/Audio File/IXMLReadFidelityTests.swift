@@ -4,6 +4,7 @@ import AEXML
 import Foundation
 import SPFKAudioBase
 import SPFKBase
+import SPFKBaseTesting
 import SPFKMetadataBase
 import SPFKTesting
 import Testing
