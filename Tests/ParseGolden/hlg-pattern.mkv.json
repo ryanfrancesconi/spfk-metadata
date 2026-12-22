@@ -1,0 +1,50 @@
+{
+  "audioFormat" : {
+    "bitRate" : 765,
+    "channelCount" : 0,
+    "duration" : 0.25,
+    "sampleRate" : 0
+  },
+  "fileType" : "mkv",
+  "imageDescription" : {
+    "description" : "<file path>",
+    "hasThumbnail" : false,
+    "size" : null
+  },
+  "isAVPlayable" : false,
+  "isDecodable" : false,
+  "isProtected" : false,
+  "markerCollection" : {
+    "markerDescriptions" : [
+
+    ]
+  },
+  "tagProperties" : {
+    "audioProperties" : {
+      "bitRate" : 765,
+      "channelCount" : 0,
+      "duration" : 0.25,
+      "sampleRate" : 0
+    },
+    "data" : {
+      "customTags" : {
+        "COMPATIBLE_BRANDS" : "qt  ",
+        "MAJOR_BRAND" : "qt  ",
+        "MINOR_VERSION" : "512"
+      },
+      "tags" : {
+
+      }
+    }
+  },
+  "tagReaderVersion" : 1,
+  "trackReaderVersion" : 7,
+  "videoTrack" : {
+    "codec" : "hvc1",
+    "duration" : 0.25,
+    "height" : 360,
+    "nominalFrameRate" : 24,
+    "parserVersion" : 7,
+    "width" : 640
+  }
+}
