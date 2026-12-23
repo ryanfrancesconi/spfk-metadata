@@ -47,8 +47,10 @@ do {
         let directory = try makeDirectory(path)
         let cases = try makeCases(in: directory, iterations: 5, warmup: 1)
         var run = RegressionRun(bench: "metadata")
+        await run.calibrate(.start)
         try await WAVBench(corpus: WAVCorpus(directory: directory, audioBytes: regressionAudioMiB << 20, coverURL: cases.coverURL), cases: cases, showsLayout: false).run(into: &run)
         try await FormatBench(corpus: FormatCorpus(directory: directory, pcmBytes: regressionAudioMiB << 20), cases: cases).run(into: &run)
+        await run.calibrate(.end)
         try run.write()
 
     case "wav", "formats":
