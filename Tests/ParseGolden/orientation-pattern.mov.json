@@ -48,14 +48,14 @@
     }
   },
   "tagReaderVersion" : 1,
-  "trackReaderVersion" : 7,
+  "trackReaderVersion" : 8,
   "videoTrack" : {
     "codec" : "avc1",
     "duration" : 2,
     "height" : 120,
     "isMirrored" : false,
     "nominalFrameRate" : 24,
-    "parserVersion" : 7,
+    "parserVersion" : 8,
     "pixelAspectRatio" : 1,
     "preciseFrameRate" : "24",
     "rotationDegrees" : 0,

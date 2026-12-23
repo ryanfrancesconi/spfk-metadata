@@ -38,13 +38,13 @@
     }
   },
   "tagReaderVersion" : 1,
-  "trackReaderVersion" : 7,
+  "trackReaderVersion" : 8,
   "videoTrack" : {
     "codec" : "hvc1",
     "duration" : 0.25,
     "height" : 360,
     "nominalFrameRate" : 24,
-    "parserVersion" : 7,
+    "parserVersion" : 8,
     "width" : 640
   }
 }

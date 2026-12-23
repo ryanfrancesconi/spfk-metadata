@@ -54,13 +54,13 @@
     }
   },
   "tagReaderVersion" : 1,
-  "trackReaderVersion" : 7,
+  "trackReaderVersion" : 8,
   "videoTrack" : {
     "codec" : "vp09",
     "duration" : 2.0259999999999998,
     "height" : 120,
     "nominalFrameRate" : 30,
-    "parserVersion" : 7,
+    "parserVersion" : 8,
     "width" : 160
   }
 }
