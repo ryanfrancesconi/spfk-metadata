@@ -16,6 +16,7 @@ enum BenchFormat: String, CaseIterable {
     case ogg
     case opus
     case mka
+    case caf
 
     var pathExtension: String {
         self == .aiffLeadingID3 ? BenchFormat.aiff.rawValue : rawValue
@@ -43,6 +44,7 @@ struct FormatCorpus {
         case .ogg: try OggCorpus(seconds: seconds).writeVorbis(to: url)
         case .opus: try OggCorpus(seconds: seconds).writeOpus(to: url)
         case .mka: try MatroskaCorpus(seconds: seconds).write(to: url)
+        case .caf: try writeCAF(to: url)
         case .flac: try encode(to: url, settings: [AVFormatIDKey: kAudioFormatFLAC, AVEncoderBitDepthHintKey: 16])
         case .m4a: try encode(to: url, settings: [AVFormatIDKey: kAudioFormatMPEG4AAC])
         }
@@ -87,6 +89,24 @@ struct FormatCorpus {
         try WAVCorpus.writeAudio(byteCount: audioBytes, to: handle)
     }
 
+    /// `desc`, then `data` holding 16-bit little-endian stereo noise.
+    private func writeCAF(to url: URL) throws {
+        let audioBytes = seconds * 48000 * 4
+        let sampleRate = withUnsafeBytes(of: Double(48000).bitPattern.bigEndian) { Data($0) }
+        let isLittleEndian: UInt32 = 1 << 1
+        let desc = sampleRate + Data("lpcm".utf8) + be32(isLittleEndian) + be32(4) + be32(1) + be32(2) + be32(16)
+        let editCount = be32(0)
+
+        FileManager.default.createFile(atPath: url.path, contents: nil)
+        let handle = try FileHandle(forWritingTo: url)
+        defer { try? handle.close() }
+
+        try handle.write(contentsOf: Data("caff".utf8) + be16(1) + be16(0))
+        try handle.write(contentsOf: Data("desc".utf8) + be64(desc.count) + desc)
+        try handle.write(contentsOf: Data("data".utf8) + be64(editCount.count + audioBytes) + editCount)
+        try WAVCorpus.writeAudio(byteCount: audioBytes, to: handle)
+    }
+
     /// Noise, so a lossless encoder cannot shrink the file below its PCM size.
     private func encode(to url: URL, settings: [String: Any]) throws {
         var settings = settings
@@ -126,4 +146,8 @@ func be16(_ value: Int) -> Data {
 
 func be32(_ value: UInt32) -> Data {
     withUnsafeBytes(of: value.bigEndian) { Data($0) }
+}
+
+func be64(_ value: Int) -> Data {
+    withUnsafeBytes(of: UInt64(value).bigEndian) { Data($0) }
 }
