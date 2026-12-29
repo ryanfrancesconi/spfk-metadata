@@ -1,0 +1,49 @@
+{
+  "audioFormat" : {
+    "bitRate" : 69,
+    "channelCount" : 1,
+    "duration" : 2.0660090702947844,
+    "sampleRate" : 44100
+  },
+  "audioTracks" : [
+    {
+      "channelCount" : 1,
+      "codec" : "aac",
+      "id" : 1,
+      "language" : "und",
+      "sampleRate" : 44100
+    }
+  ],
+  "fileType" : "m4a",
+  "imageDescription" : {
+    "description" : "<file path>",
+    "hasThumbnail" : false,
+    "size" : null
+  },
+  "isAVPlayable" : true,
+  "isDecodable" : false,
+  "isProtected" : false,
+  "markerCollection" : {
+    "markerDescriptions" : [
+
+    ]
+  },
+  "tagProperties" : {
+    "audioProperties" : {
+      "bitRate" : 69,
+      "channelCount" : 1,
+      "duration" : 2.089,
+      "sampleRate" : 44100
+    },
+    "data" : {
+      "customTags" : {
+
+      },
+      "tags" : {
+
+      }
+    }
+  },
+  "tagReaderVersion" : 1,
+  "trackReaderVersion" : 8
+}
