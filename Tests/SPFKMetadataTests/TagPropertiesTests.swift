@@ -244,6 +244,37 @@ class TagPropertiesTests: BinTestCase {
         id3File.load()
     }
 
+    /// A file or library row holding the name as a custom tag, from before it had a key: the value
+    /// moves to the key, and an edit replaces it in the file rather than joining it.
+    @Test(arguments: [
+        TestBundleResources.shared.tabla_mp3, TestBundleResources.shared.tabla_wav, TestBundleResources.shared.tabla_aif,
+        TestBundleResources.shared.tabla_flac, TestBundleResources.shared.tabla_ogg, TestBundleResources.shared.tabla_m4a,
+    ])
+    func aCustomTagThatGainedAKeyIsStoredOnce(_ source: URL) throws {
+        let url = try copyToBin(url: source)
+
+        var properties = try TagProperties(url: url)
+        properties.customTags["TIMESIGNATURE"] = "4/4"
+        try properties.save(to: url)
+
+        var read = try TagProperties(url: url)
+        #expect(read[.timeSignature] == "4/4")
+        #expect(read.customTags["TIMESIGNATURE"] == nil)
+
+        properties.data.promoteKnownCustomTags()
+        #expect(properties[.timeSignature] == "4/4")
+
+        read[.timeSignature] = "6/8"
+        try read.save(to: url)
+        #expect(try TagProperties(url: url)[.timeSignature] == "6/8")
+
+        read[.timeSignature] = nil
+        try read.save(to: url)
+        let cleared = try TagProperties(url: url)
+        #expect(cleared[.timeSignature] == nil)
+        #expect(cleared.customTags["TIMESIGNATURE"] == nil)
+    }
+
     @Test func copyTagsBetweenFiles() async throws {
         let source = TestBundleResources.shared.mp3_id3
         let destination = try copyToBin(url: TestBundleResources.shared.mp3_no_metadata)
