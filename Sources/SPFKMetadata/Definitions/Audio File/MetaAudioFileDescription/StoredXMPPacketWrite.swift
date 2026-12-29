@@ -6,19 +6,18 @@ import SPFKBase
 import SPFKMetadataBase
 internal import SPFKMetadataC
 
-/// What a native save does with the XMP packet a WAV's `_PMX` chunk or an MP3's ID3v2 `PRIV`
-/// frame stores. The bytes are written as given; nothing here parses XMP.
+/// What a native save does with the XMP packet a WAV's `_PMX` chunk, or an MP3's or CAF's
+/// ID3v2 `PRIV` frame, stores. The bytes are written as given; nothing here parses XMP.
 public enum StoredXMPPacketWrite: Sendable, Hashable {
     case keep
     case replace(String)
     case remove
 
-    /// The formats whose packet TagLib stores beside the native chunks.
-    public static let fileTypes: Set<AudioFileType> = [.wav, .mp3]
+    /// The formats whose packet is stored beside the native metadata, without the XMP toolkit.
+    public static let fileTypes: Set<AudioFileType> = [.wav, .mp3, .caf]
 
     /// The packet the file stores, as written: unlike a toolkit read, no native metadata is
-    /// merged in. Reads a CAF too. `nil` when there is none, or for any other format outside
-    /// ``fileTypes``.
+    /// merged in. `nil` when there is none, or for a format outside ``fileTypes``.
     public static func storedPacket(in url: URL) -> String? {
         if let packet = TagLibBridge.storedXMPPacket(url.path) { return packet }
 
@@ -35,6 +34,14 @@ public enum StoredXMPPacketWrite: Sendable, Hashable {
         apply { packet = $0; needsWrite = true }
 
         guard needsWrite else { return }
+
+        if AudioFileType(url: url) == .caf {
+            let cafFile = CAFFileC.componentWriter(path: url.path)
+            cafFile.xmpNeedsSave = true
+            cafFile.xmpPacket = packet
+            try cafFile.save(orThrow: .writeFailed(.xmp, url))
+            return
+        }
 
         guard TagLibBridge.setStoredXMPPacket(packet, path: url.path) else {
             throw MetadataError.writeFailed(.xmp, url)

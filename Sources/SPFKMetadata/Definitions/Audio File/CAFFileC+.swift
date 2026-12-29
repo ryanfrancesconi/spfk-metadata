@@ -7,10 +7,14 @@ internal import SPFKMetadataC
 extension CAFFileC {
     /// iXML's `<BEXT>` element, validated: a CAF has no BEXT chunk.
     var parsedBEXT: BEXTDescription? {
+        bextDescription(sampleRate: audioPropertiesC?.sampleRate)
+    }
+
+    func bextDescription(sampleRate: Double? = nil) -> BEXTDescription? {
         guard let iXML, let ixml = try? IXMLMetadata(xml: iXML) else { return nil }
 
         var bext = BEXTDescription(ixmlMetadata: ixml)?.validated()
-        bext?.sampleRate = audioPropertiesC?.sampleRate
+        bext?.sampleRate = sampleRate
         return bext
     }
 

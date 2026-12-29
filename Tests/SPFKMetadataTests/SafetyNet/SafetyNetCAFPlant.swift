@@ -24,9 +24,18 @@ enum SafetyNetCAFPlant {
 
     static let infoPairs = [("approximate duration in seconds", "4.394"), ("Safety Net Key", "Kept"), ("subtitle", "")]
 
+    /// An album in `info` alone, which the setup save takes into the ID3 tag as text it does not edit.
+    static func addAlbum(to url: URL) throws {
+        try CAFChunkBuilder.rewrite(url) { chunks in
+            let info = try CAFChunks(contentsOf: url).infoStrings().map { ($0.key, $0.value) }
+            chunks.removeAll { $0.id == "info" }
+            chunks.insert(CAFChunkBuilder.info(info + [("album", "Safety Net Album")]), at: 1)
+        }
+    }
+
     /// Re-renders the setup save's `ID3 ` chunk as ID3v2.3 with the foreign frames planted, adds
     /// `info` pairs, chunks, and Logic's two typed marker chunks and a sustain loop around the
-    /// setup's own markers and region.
+    /// setup's own markers, with a region of the user's.
     static func plant(in url: URL) throws {
         try CAFChunkBuilder.rewrite(url) { chunks in
             let caf = try CAFChunks(contentsOf: url)
@@ -47,6 +56,10 @@ enum SafetyNetCAFPlant {
                 Builder.marker(type: "slbg", frame: 100, id: 91), Builder.marker(type: "slen", frame: 900, id: 92),
             ])
 
+            let region = Builder.region(id: 95, flags: 0, markers: [
+                Builder.marker(type: "rbeg", frame: 2000, id: 96), Builder.marker(type: "rend", frame: 4000, id: 97),
+            ])
+
             chunks.removeAll { ["free", "data", "info", "ID3 ", "strg"].contains($0.id) }
             chunks += Self.chunks + [
                 Builder.info(info + infoPairs),
@@ -54,7 +67,8 @@ enum SafetyNetCAFPlant {
                 Builder.markers([Builder.marker(type: "tmpo", frame: 0, id: 80), Builder.marker(type: "tmpo", frame: 2000, id: 81)]),
                 Builder.markers([Builder.marker(type: "rsyc", frame: 0, id: 0)], timeType: 2),
                 Builder.regions([loop]),
-                Builder.names(names + [(80, "110.0"), (81, "120.0"), (90, "Loop")]),
+                Builder.regions([region]),
+                Builder.names(names + [(80, "110.0"), (81, "120.0"), (90, "Loop"), (95, "Setup Region")]),
                 audio,
             ]
         }

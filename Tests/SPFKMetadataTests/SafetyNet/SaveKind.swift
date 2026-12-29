@@ -42,15 +42,15 @@ enum SaveKind: String, CaseIterable, Hashable, Sendable, CustomTestStringConvert
     case e1 = "E1"
     /// As E1 with the title edited.
     case e2 = "E2"
-    /// `TagPicture.write(_:path:)` with a picture (conversion, ShadowTag's import).
+    /// `EmbeddedArtwork.write(to:)` (conversion, ShadowTag's import).
     case e3 = "E3"
-    /// `TagPicture.write(nil, path:)` (conversion).
+    /// `EmbeddedArtwork.remove(from:)` (conversion).
     case e4 = "E4"
     /// The marker utility conversion's `writeMarkers` dispatches to.
     case e5 = "E5"
-    /// `ProductionChunks.writeBEXT` on a WAV (conversion).
+    /// `ProductionChunks.writeBEXT` on a WAV or CAF (conversion).
     case e6 = "E6"
-    /// `ProductionChunks.writeIXML` on a WAV (conversion).
+    /// `ProductionChunks.writeIXML` on a WAV or CAF (conversion).
     case e7 = "E7"
     /// `ProductionChunks.writeBEXT` on a FLAC (conversion).
     case e8 = "E8"
@@ -117,7 +117,7 @@ enum SaveKind: String, CaseIterable, Hashable, Sendable, CustomTestStringConvert
         switch self {
         case .k3: row.holds(.bext)
         case .k4: row.holds(.iXML)
-        case .e6, .e7: row.holds(.bext) && row.fileType == .wav
+        case .e6, .e7: row.holds(.bext) && [.wav, .caf].contains(row.fileType)
         case .e8, .e9: row.holds(.bext) && row.fileType == .flac
         case .k7, .k8, .k10, .k11, .k12, .s1, .s3, .e5: row.holds(.markers)
         case .s4: row.holds(.packet)

@@ -2,6 +2,7 @@
 
 import CoreGraphics
 import Foundation
+import SPFKAudioBase
 import SPFKMetadataBase
 internal import SPFKMetadataC
 import UniformTypeIdentifiers
@@ -34,6 +35,11 @@ extension EmbeddedArtwork {
 
     /// Replaces the file's front cover, else its first picture, keeping any others.
     public func write(to url: URL) throws {
+        if AudioFileType(url: url) == .caf {
+            try CAFFileC.writeArtwork(pictureRef, to: url, orThrow: .writeFailed(.artwork, url))
+            return
+        }
+
         guard TagPicture.write(pictureRef, path: url.path) else {
             throw MetadataError.writeFailed(.artwork, url)
         }
@@ -41,9 +47,23 @@ extension EmbeddedArtwork {
 
     /// Removes every picture in the file.
     public static func remove(from url: URL) throws {
+        if AudioFileType(url: url) == .caf {
+            try CAFFileC.writeArtwork(nil, to: url, orThrow: .removeFailed(.artwork, url))
+            return
+        }
+
         guard TagPicture.write(nil, path: url.path) else {
             throw MetadataError.removeFailed(.artwork, url)
         }
+    }
+}
+
+private extension CAFFileC {
+    static func writeArtwork(_ pictureRef: TagPictureRef?, to url: URL, orThrow failure: MetadataError) throws {
+        let file = componentWriter(path: url.path)
+        file.artworkNeedsSave = true
+        file.tagPicture = pictureRef.flatMap { TagPicture(picture: $0) }
+        try file.save(orThrow: failure)
     }
 }
 

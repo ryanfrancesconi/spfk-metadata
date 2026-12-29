@@ -16,53 +16,16 @@ import Testing
 /// any of them did.
 @Suite(.tags(.file))
 final class CAFReadTests: BinTestCase {
-    private static let bext: BEXTDescription = {
-        var bext = BEXTDescription()
-        bext.version = 2
-        bext.sequenceDescription = "Stored description"
-        bext.originator = "Stored originator"
-        bext.timeReferenceLow = 48000
-        bext.timeReferenceHigh = 0
-        bext.loudnessDescription.loudnessIntegrated = -23.5
-        bext.sampleRate = 48000
-        return bext
-    }()
+    private static let bext = CAFTestFile.bext
 
-    /// Every component, with the tags split over `info` and ID3.
     private func taggedCAF() throws -> URL {
         let url = try copyToBin(url: TestBundleResources.shared.tabla_caf)
-
-        var source = MetaAudioFileDescription(url: url, fileType: .caf)
-        source.bextDescription = Self.bext
-        var ixml = IXMLMetadata(from: source)
-        ixml.scene = "Stored scene"
-
-        let picture = try SafetyNetSetup.picture(TestBundleResources.shared.sharksandwich)
-        picture.pictureType = "Front Cover"
-
-        let file = CAFFileC(path: url.path)
-        try #require(file.load())
-        file.infoDictionary = [
-            "title": "Info title", "artist": "Info artist", "comments": "", "recorded date": "2026-12-29", "source bit depth": "I24",
-            "time signature": "3/4", "Mood": "Dark",
-        ]
-        file.id3Properties = ["TITLE": "ID3 title", "DATE": "2026", "RATING": "3", "CUSTOM": "ID3 custom"]
-        file.tagPicture = TagPicture(picture: picture)
-        file.iXML = ixml.xml
-        file.xmpPacket = SafetyNetSetup.packet
-        file.xmpNeedsSave = true
-        file.markers = [AudioMarker(name: "Point {\"c\":\"FF0000FF\"}", time: 0.25, sampleRate: 48000, markerID: -1)]
-        file.regions = [ChapterMarker(name: "Range", startTime: 0.5, endTime: 1.5)]
-        try #require(file.save())
+        try CAFTestFile.tag(url)
         return url
     }
 
-    /// The row as a reader that did not know CAF stored it.
     private func staleRow(of url: URL) -> MetaAudioFileDescription {
-        var row = MetaAudioFileDescription(url: url, fileType: .caf)
-        row.artwork.description = url.path
-        row.tagReaderVersion = 1
-        return row
+        CAFTestFile.staleRow(of: url)
     }
 
     private static let tags = TagData(
@@ -198,26 +161,42 @@ final class CAFReadTests: BinTestCase {
     /// The refresh runs in the background, so a save can come first: writing the row as it is would
     /// replace the file's metadata with the little the row holds.
     @Test(arguments: [MetadataDirtyFlag.tags, .artwork, .markers])
-    func aSaveCompletesAStaleRowFirst(_ flag: MetadataDirtyFlag) throws {
-        var row = try staleRow(of: taggedCAF())
+    func aSaveCompletesAStaleRowFirst(_ flag: MetadataDirtyFlag) async throws {
+        let url = try taggedCAF()
+        var row = staleRow(of: url)
         row.tagProperties[.title] = "Edited title"
 
-        // Whether CAF can be written is the capability's to say; the row is completed either way.
-        try? row.save(dirtyFlags: [flag])
+        try row.save(dirtyFlags: [flag])
 
-        #expect(row.tagProperties.tags == Self.tags.tags.merging([.title: "Edited title"]) { $1 })
-        #expect(row.artwork.cgImage != nil)
-        expectMarkers(row.markerCollection)
+        let edited = Self.tags.tags.merging([.title: "Edited title"]) { $1 }
+        #expect(row.tagProperties.tags == edited)
+
+        let file = try await MetaAudioFileDescription(parsing: url)
+        #expect(file.tagProperties.data == TagData(tags: flag == .tags ? edited : Self.tags.tags, customTags: Self.tags.customTags))
+        #expect(file.riffInfoFields?.fields == Self.fields.fields)
+        #expect(file.bextDescription == Self.bext)
+        #expect(file.iXMLMetadata?.contains("Stored scene") == true)
+
+        for description in [row, file] {
+            #expect(description.artwork.cgImage != nil)
+            expectMarkers(description.markerCollection)
+        }
     }
 
     /// A value removed from a row that did show it is an edit, not a gap.
     @Test func aSaveLeavesACurrentRowAsItIs() async throws {
-        var row = try await MetaAudioFileDescription(parsing: taggedCAF())
+        let url = try taggedCAF()
+        var row = try await MetaAudioFileDescription(parsing: url)
         row.tagProperties.remove(tag: .artist)
+        row.artwork.cgImage = nil
 
-        try? row.save(dirtyFlags: [.tags])
+        try row.save(dirtyFlags: [.tags, .artwork])
 
-        #expect(row.tagProperties.tags[.artist] == nil)
+        let file = try await MetaAudioFileDescription(parsing: url)
+        for description in [row, file] {
+            #expect(description.tagProperties.tags[.artist] == nil)
+            #expect(description.artwork.cgImage == nil)
+        }
     }
 
     /// The Finder tag beside the refused tags is the part that could still have been written.

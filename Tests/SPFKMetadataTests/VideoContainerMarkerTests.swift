@@ -62,27 +62,6 @@ final class VideoContainerMarkerTests {
         #expect(abs((marker.endTime ?? 0) - 2.0) < 0.05)
     }
 
-    /// A format that genuinely can't hold markers must say so rather than report a clean save -
-    /// the silent return is what let the original bug go unnoticed.
-    @Test func throwsRatherThanDiscardingMarkersForAnUnsupportedFormat() async throws {
-        let source = TestBundleResources.shared.tabla_wav
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString)
-            .appendingPathExtension("caf")
-        defer { try? FileManager.default.removeItem(at: url) }
-
-        try await Self.export(source, to: url, fileType: .caf)
-
-        var description = MetaAudioFileDescription(url: url, fileType: .caf)
-        description.markerCollection = AudioMarkerDescriptionCollection(markerDescriptions: [
-            AudioMarkerDescription(name: "Nope", startTime: 1.0),
-        ])
-
-        #expect(throws: (any Error).self) {
-            try description.save(dirtyFlags: [.markers])
-        }
-    }
-
     // MARK: - Fixtures
 
     /// Remuxes the bundled `tabla.mp4` into the requested container so the test exercises a real
@@ -100,7 +79,6 @@ final class VideoContainerMarkerTests {
         let outputFileType: AVFileType = switch fileType {
         case .mov: .mov
         case .m4v: .m4v
-        case .caf: .caf
         default: .mp4
         }
 

@@ -7,7 +7,9 @@ import Testing
 /// One thing in a CAF's chunks outside its `ID3 ` chunk, which ``SafetyNetID3Item`` reads.
 enum SafetyNetCAFItem: Hashable, Sendable, CustomStringConvertible {
     // Owned
-    case infoTitle, iXML, markers
+    case infoTitle, bextDescription, bextOriginator, markers
+    /// Every iXML element with its value but the BEXT's, sorted.
+    case iXML
 
     // Foreign
     /// Every `info` pair but the title, in order: those with no tag, with an empty value and in
@@ -24,7 +26,9 @@ enum SafetyNetCAFItem: Hashable, Sendable, CustomStringConvertible {
     var description: String {
         switch self {
         case .infoTitle: "info title"
-        case .iXML: "iXML"
+        case .iXML: "iXML outside BEXT"
+        case .bextDescription: "iXML BEXT description"
+        case .bextOriginator: "iXML BEXT originator"
         case .markers: "generic markers and start/end regions"
         case .otherInfo: "other info strings"
         case .typedMarkers: "typed markers"
@@ -41,6 +45,7 @@ enum SafetyNetCAFItem: Hashable, Sendable, CustomStringConvertible {
         .rating: [.id3(.rating)],
         .artwork: [.id3(.frontCover), .id3(.frontCoverPixels), .id3(.frontCoverPath)],
         .markers: [.caf(.markers)],
+        .bext: [.caf(.bextDescription), .caf(.bextOriginator)],
         .iXML: [.caf(.iXML)],
         .packet: [.id3(.xmpPacket)],
     ]
@@ -70,7 +75,13 @@ extension SafetyNetCAFItem {
             return try text(caf.infoStrings().filter { $0.key != "title" }.map { "\($0.key): \($0.value)" })
 
         case .iXML:
-            return caf.first("iXML").map { .bytes($0.payload) }
+            return try text(Self.iXMLLines(caf.first("iXML")?.payload).filter { !$0.hasPrefix(Self.bextPath) })
+
+        case .bextDescription:
+            return try text(Self.iXMLLines(caf.first("iXML")?.payload).filter { $0.hasPrefix("\(Self.bextPath)/BWF_DESCRIPTION:") })
+
+        case .bextOriginator:
+            return try text(Self.iXMLLines(caf.first("iXML")?.payload).filter { $0.hasPrefix("\(Self.bextPath)/BWF_ORIGINATOR:") })
 
         case .markers:
             let points = try caf.markerLists().joined().filter { $0.type.isEmpty }.map(Self.line)
@@ -89,6 +100,21 @@ extension SafetyNetCAFItem {
             let payloads = caf.payloads(id)
             return payloads.isEmpty ? nil : .text(payloads.map { SafetyNetValue.bytes($0).description }.sorted())
         }
+    }
+
+    private static let bextPath = "BWFXML/BEXT"
+
+    /// A line per element without children, its path and text, read by Foundation's parser.
+    private static func iXMLLines(_ payload: Data?) throws -> [String] {
+        guard let payload, let root = try XMLDocument(data: payload).rootElement() else { return [] }
+
+        func lines(_ element: XMLElement, path: String) -> [String] {
+            let children = element.children?.compactMap { $0 as? XMLElement } ?? []
+            guard children.isEmpty else { return children.flatMap { lines($0, path: "\(path)/\($0.name ?? "")") } }
+            return ["\(path): \(element.stringValue ?? "")"]
+        }
+
+        return lines(root, path: root.name ?? "").sorted()
     }
 
     static func line(_ marker: CAFChunks.Marker) -> String {
@@ -113,7 +139,11 @@ extension SafetyNetCAFItem {
             return .value(.text([SafetyNetEdit.title]))
 
         case .iXML:
-            return .value(.bytes(Data(SafetyNetSetup.iXML.replacingOccurrences(of: SafetyNetSetup.iXMLProject, with: SafetyNetEdit.iXMLProject).utf8)))
+            let edited = SafetyNetSetup.iXML.replacingOccurrences(of: SafetyNetSetup.iXMLProject, with: SafetyNetEdit.iXMLProject)
+            return try .value(.text(Self.iXMLLines(Data(edited.utf8))))
+
+        case .bextDescription:
+            return .value(.text(["\(Self.bextPath)/BWF_DESCRIPTION: \(SafetyNetEdit.bextSequenceDescription)"]))
 
         case .markers:
             guard !kind.removesMarkers else { return .value(nil) }

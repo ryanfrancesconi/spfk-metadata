@@ -11,7 +11,7 @@ import Testing
 @Suite(.tags(.file, .metadataSafetyNet))
 final class SafetyNetEntryPointTests: BinTestCase {
     static let rows: [SafetyNetRow] = [
-        .mp3, .aac, .wav, .rf64, .aiff, .aifc, .flac, .ogg, .opus, .m4a, .m4b, .mp4, .m4v, .mov, .mka, .mkv, .webm,
+        .mp3, .aac, .wav, .rf64, .aiff, .aifc, .caf, .flac, .ogg, .opus, .m4a, .m4b, .mp4, .m4v, .mov, .mka, .mkv, .webm,
     ]
 
     static let cases = SafetyNetCase.cases(rows: rows, kinds: [.e1, .e2, .e3, .e4, .e5, .e6, .e7, .e8, .e9])

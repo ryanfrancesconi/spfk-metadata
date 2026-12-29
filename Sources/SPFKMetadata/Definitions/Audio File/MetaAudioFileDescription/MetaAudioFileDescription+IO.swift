@@ -236,7 +236,7 @@ extension MetaAudioFileDescription {
 
     /// `artwork.pictureRef`, minus the file's own path: a parse without artwork leaves it
     /// in `description` for display, and it must not be written into the file.
-    private var pictureRefToWrite: TagPictureRef? {
+    var pictureRefToWrite: TagPictureRef? {
         guard let pictureRef = artwork.pictureRef else { return nil }
 
         if pictureRef.pictureDescription == url.path {
@@ -315,7 +315,7 @@ extension MetaAudioFileDescription {
             XiphChapterUtil.write(markerCollection.colorEncodedChapterMarkers, to: session)
         case .aiffMarks:
             setAIFFMarkers(in: session)
-        case .riffCues, .coreAudio, nil:
+        case .riffCues, .cafMarkers, .coreAudio, nil:
             nil
         }
     }

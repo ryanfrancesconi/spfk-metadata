@@ -35,22 +35,24 @@ extension SaveKind {
         case .e3:
             // Typed as conversion's `TagPictureRef.parsing(url:)` reads a source's front cover.
             let picture = try #require(TagPictureRef(url: TestBundleResources.shared.songbird, pictureDescription: "", pictureType: "Front Cover"))
-            succeeded = TagPicture.write(picture, path: url.path)
+            try EmbeddedArtwork(pictureRef: picture).write(to: url)
+            succeeded = true
 
         case .e4:
-            succeeded = TagPicture.write(nil, path: url.path)
+            try EmbeddedArtwork.remove(from: url)
+            succeeded = true
 
         case .e5:
-            succeeded = Self.writeMarkersAsConversionDoes(SafetyNetEdit.markers, to: url, fileType: row.fileType)
+            succeeded = try Self.writeMarkersAsConversionDoes(SafetyNetEdit.markers, to: url, fileType: row.fileType)
 
         case .e6:
             var bext = try #require(description.bextDescription)
             bext.sequenceDescription = SafetyNetEdit.bextSequenceDescription
-            try ProductionChunks.writeBEXT(bext, to: url, fileType: .wav)
+            try ProductionChunks.writeBEXT(bext, to: url, fileType: row.fileType)
             succeeded = true
 
         case .e7:
-            try ProductionChunks.writeIXML(Self.editedIXML(description), to: url, fileType: .wav)
+            try ProductionChunks.writeIXML(Self.editedIXML(description), to: url, fileType: row.fileType)
             succeeded = true
 
         case .e8:
@@ -78,18 +80,21 @@ extension SaveKind {
     }
 
     /// `AudioFormatConverter.writeMarkers`' dispatch, which `spfk-metadata`'s tests cannot import.
-    private static func writeMarkersAsConversionDoes(_ markers: [AudioMarkerDescription], to url: URL, fileType: AudioFileType) -> Bool {
+    private static func writeMarkersAsConversionDoes(_ markers: [AudioMarkerDescription], to url: URL, fileType: AudioFileType) throws -> Bool {
         switch fileType {
         case .wav, .aiff, .aifc:
-            AudioMarkerUtil.write(markers.enumerated().map { $1.audioMarker(markerID: $0, fileType: fileType) }, to: url)
+            return AudioMarkerUtil.write(markers.enumerated().map { $1.audioMarker(markerID: $0, fileType: fileType) }, to: url)
         case .mp3:
-            MPEGChapterUtil.write(markers.map(\.colorEncodedChapterMarker), to: url.path)
+            return MPEGChapterUtil.write(markers.map(\.colorEncodedChapterMarker), to: url.path)
         case .flac, .ogg, .opus:
-            XiphChapterUtil.write(markers.map(\.colorEncodedChapterMarker), to: url.path)
+            return XiphChapterUtil.write(markers.map(\.colorEncodedChapterMarker), to: url.path)
         case .m4a, .mp4, .m4b, .mov, .m4v:
-            MP4ChapterUtil.write(markers.map(\.fileEncodedChapterMarker), to: url.path)
+            return MP4ChapterUtil.write(markers.map(\.fileEncodedChapterMarker), to: url.path)
+        case .caf:
+            try EmbeddedAudioMarkers.write(markers, to: url, fileType: .caf)
+            return true
         default:
-            false
+            return false
         }
     }
 }

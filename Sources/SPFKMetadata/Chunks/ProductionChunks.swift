@@ -2,13 +2,14 @@
 
 import Foundation
 import SPFKAudioBase
+import SPFKBase
 import SPFKMetadataBase
 internal import SPFKMetadataC
 
-/// The BEXT and iXML chunks of WAV and FLAC files, read and written apart from the tags. A CAF's
-/// are read only; its BEXT is iXML's `<BEXT>` element.
+/// The BEXT and iXML chunks of WAV, FLAC and CAF files, read and written apart from the tags. A CAF's
+/// BEXT is iXML's `<BEXT>` element, so writing its iXML replaces both.
 ///
-/// A write changes only its own chunk; an edited BEXT keeps the stored bytes of every field it leaves alone.
+/// Any other write changes only its own chunk; an edited BEXT keeps the stored bytes of every field it leaves alone.
 public enum ProductionChunks {}
 
 // MARK: - BEXT
@@ -53,9 +54,29 @@ extension ProductionChunks {
 
             guard file.save() else { throw MetadataError.writeFailed(.bext, url) }
 
+        case .caf:
+            let stored = CAFFileC(path: url.path)
+            guard stored.loadTags() else { throw MetadataError.writeFailed(.bext, url) }
+
+            let xml: String?
+            do {
+                xml = try IXMLMetadata.merging(bext, stored: stored.parsedBEXT, into: stored.iXML)
+            } catch {
+                Log.error("BEXT not merged into the iXML of \(url.lastPathComponent):", error.refusals)
+                throw MetadataError.writeFailed(.bext, url)
+            }
+            try writeCAF(xml, to: url, orThrow: .writeFailed(.bext, url))
+
         default:
             throw MetadataError.unsupportedFormat(fileType.utType, .bext)
         }
+    }
+
+    private static func writeCAF(_ xml: String?, to url: URL, orThrow failure: MetadataError) throws {
+        let file = CAFFileC.componentWriter(path: url.path)
+        file.iXML = xml
+        file.iXMLNeedsSave = true
+        try file.save(orThrow: failure)
     }
 }
 
@@ -102,6 +123,9 @@ extension ProductionChunks {
 
             guard file.save() else { throw MetadataError.writeFailed(.ixml, url) }
 
+        case .caf:
+            try writeCAF(xml, to: url, orThrow: .writeFailed(.ixml, url))
+
         default:
             throw MetadataError.unsupportedFormat(fileType.utType, .ixml)
         }
@@ -135,6 +159,9 @@ extension ProductionChunks {
             file.iXML = nil
 
             guard file.save() else { throw MetadataError.removeFailed(.bext, url) }
+
+        case .caf:
+            try writeCAF(nil, to: url, orThrow: .removeFailed(.bext, url))
 
         default:
             throw MetadataError.unsupportedFormat(fileType.utType, .bext)

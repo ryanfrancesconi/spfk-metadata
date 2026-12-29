@@ -127,12 +127,12 @@ final class FormatCapabilityRoundTripTests: BinTestCase {
     #if os(macOS)
     /// Tags and artwork an untaggable file refuses still leave the Finder tags written.
     @Test func finderTagsAreWrittenBeforeTheRefusal() async throws {
-        let url = try copy(TestBundleResources.shared.tabla_caf)
-        var description = MetaAudioFileDescription(url: url, fileType: .caf)
+        let url = try copy(TestBundleResources.shared.sine_au)
+        var description = MetaAudioFileDescription(url: url, fileType: .au)
         description.tagProperties[.title] = "Unstorable"
         description.urlProperties.finderTags = FinderTagGroup(tags: [FinderTagDescription(label: "Unstorable")])
 
-        #expect(throws: MetadataError.incompleteSave(written: [.finderTags], failures: [.unstorable(AudioFileType.caf.utType, [.tags])])) {
+        #expect(throws: MetadataError.incompleteSave(written: [.finderTags], failures: [.unstorable(AudioFileType.au.utType, [.tags])])) {
             try description.save(dirtyFlags: [.tags, .finderTags])
         }
 
@@ -142,13 +142,13 @@ final class FormatCapabilityRoundTripTests: BinTestCase {
 
     /// A save with nothing it can write leaves the file alone rather than bumping its date.
     @Test func aRefusedSaveLeavesTheFileUntouched() async throws {
-        let url = try copy(TestBundleResources.shared.tabla_caf)
+        let url = try copy(TestBundleResources.shared.sine_au)
         let before = try #require(URLProperties(url: url).modificationDate)
 
-        var description = MetaAudioFileDescription(url: url, fileType: .caf)
+        var description = MetaAudioFileDescription(url: url, fileType: .au)
         description.tagProperties[.title] = "Unstorable"
 
-        #expect(throws: MetadataError.incompleteSave(written: [], failures: [.unstorable(AudioFileType.caf.utType, [.tags])])) {
+        #expect(throws: MetadataError.incompleteSave(written: [], failures: [.unstorable(AudioFileType.au.utType, [.tags])])) {
             try description.save(dirtyFlags: [.tags])
         }
 

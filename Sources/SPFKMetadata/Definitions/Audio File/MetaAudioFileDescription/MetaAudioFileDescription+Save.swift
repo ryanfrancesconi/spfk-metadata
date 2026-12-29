@@ -9,7 +9,7 @@ import SPFKUtils
 
 extension MetaAudioFileDescription {
     /// Writes what `dirtyFlags` names, then the Finder tags and modification date. `.xmp` is
-    /// written elsewhere; `storedXMPPacket` replaces or removes the packet a WAV or MP3 stores,
+    /// written elsewhere; `storedXMPPacket` replaces or removes the packet a WAV, MP3 or CAF stores,
     /// inside the container save when it writes the WAV or the tags, and on its own otherwise.
     ///
     /// Each component of a flag is refused on its own: one that was not read (``readStatus``),
@@ -78,11 +78,11 @@ extension MetaAudioFileDescription {
         throw MetadataError.incompleteSave(written: writable.subtracting(failed), failures: failures)
     }
 
-    /// The components a save can find in this file. BEXT and iXML are a WAV's or FLAC's own
-    /// chunks; elsewhere a save of their flag has none to write, and leaves none behind.
+    /// The components a save can find in this file. Where a format holds no BEXT or iXML, a save of
+    /// their flag has none to write, and leaves none behind.
     private var componentsInFile: Set<MetadataComponent> {
         let all = Set(MetadataComponent.allCases)
-        return fileType == .wav || fileType == .flac ? all : all.subtracting([.bext, .ixml])
+        return fileType?.supportsIXML == true ? all : all.subtracting([.bext, .ixml])
     }
 
     /// The container's part of a save: the components that failed. Throws when nothing was written.
@@ -90,7 +90,13 @@ extension MetaAudioFileDescription {
         _ writable: Set<MetadataComponent>, storedXMPPacket: StoredXMPPacketWrite
     ) throws -> Set<MetadataComponent> {
         // A container save can rewrite the whole file; a Finder tag change shouldn't pay it.
-        guard !writable.isDisjoint(with: [.tags, .bext, .ixml, .artwork, .markers]) else {
+        let writesContainer = !writable.isDisjoint(with: [.tags, .bext, .ixml, .artwork, .markers])
+
+        if fileType == .caf, writesContainer || storedXMPPacket != .keep {
+            return try saveCAF(writable, storedXMPPacket: storedXMPPacket)
+        }
+
+        guard writesContainer else {
             do {
                 try storedXMPPacket.write(to: url)
                 return []

@@ -71,9 +71,16 @@ extension TagProperties {
     /// `storedXMPPacket` says. A WAV's tags are written only when they differ from the file's: a
     /// mapped INFO field only when its own tag changed, an INFO field no tag maps never. One that
     /// writes them but not its rating throws
-    /// ``MetadataError/incompleteSave(written:failures:)``.
+    /// ``MetadataError/incompleteSave(written:failures:)``. A CAF's are written as a WAV's.
     public func save(to url: URL, storedXMPPacket: StoredXMPPacketWrite = .keep) throws {
-        if AudioFileType(url: url) == .wav {
+        let fileType = AudioFileType(url: url)
+
+        if fileType == .caf {
+            try saveCAF(to: url, infoFields: nil, storedXMPPacket: storedXMPPacket)
+            return
+        }
+
+        if fileType == .wav {
             let waveFile = WaveFileC(path: url.path)
             waveFile.setTagChanges(self)
             storedXMPPacket.apply { waveFile.xmpNeedsSave = true; waveFile.xmpPacket = $0 }
@@ -108,14 +115,24 @@ extension TagProperties {
     }
 
     /// Replaces the destination's tags with the source's, rating included. Chapters are markers and
-    /// are not copied.
+    /// are not copied. A source with no tags leaves the destination as it is.
     public static func copyTags(from source: URL, to destination: URL) throws {
+        if AudioFileType(url: source) == .caf || AudioFileType(url: destination) == .caf {
+            try copyCAFTags(from: source, to: destination)
+            return
+        }
+
         guard TagLibBridge.copyTags(fromPath: source.path, toPath: destination.path) else {
             throw MetadataError.copyFailed(.tags, from: source, to: destination)
         }
     }
 
     public static func removeAllTags(in url: URL) throws {
+        if AudioFileType(url: url) == .caf {
+            try removeAllCAFTags(in: url)
+            return
+        }
+
         guard TagLibBridge.removeAllTags(url.path) else {
             throw MetadataError.removeFailed(.tags, url)
         }

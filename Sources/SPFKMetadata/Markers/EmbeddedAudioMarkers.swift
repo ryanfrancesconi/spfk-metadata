@@ -2,6 +2,7 @@
 
 import Foundation
 import SPFKAudioBase
+import SPFKBase
 import SPFKMetadataBase
 internal import SPFKMetadataC
 
@@ -46,6 +47,14 @@ public enum EmbeddedAudioMarkers {
             // to an uncolored point marker.
             success = MP4ChapterUtil.write(descriptions.map(\.fileEncodedChapterMarker), to: url.path)
 
+        case .cafMarkers:
+            guard descriptions.isNotEmpty else { return }
+
+            let cafFile = CAFFileC.componentWriter(path: url.path)
+            cafFile.setMarkers(descriptions)
+            try cafFile.save(orThrow: .writeFailed(.markers, url))
+            return
+
         case nil:
             throw MetadataError.unsupportedFormat(fileType.utType, .markers)
         }
@@ -74,8 +83,22 @@ public enum EmbeddedAudioMarkers {
         case .mp4Chapters:
             MP4ChapterUtil.remove(url.path)
 
+        case .cafMarkers:
+            try removeCAFMarkers(from: url)
+
         case nil:
             throw MetadataError.unsupportedFormat(fileType.utType, .markers)
         }
+    }
+
+    private static func removeCAFMarkers(from url: URL) throws -> Bool {
+        let stored = CAFFileC(path: url.path)
+        guard stored.load() else { throw MetadataError.readFailed(.markers, url) }
+        guard stored.markerCollection.markerDescriptions.isNotEmpty else { return false }
+
+        let cafFile = CAFFileC.componentWriter(path: url.path)
+        cafFile.setMarkers([])
+        try cafFile.save(orThrow: .writeFailed(.markers, url))
+        return true
     }
 }
