@@ -158,6 +158,21 @@ extension SafetyNetRow {
         plant: { try SafetyNetAIFFPlant.plant(in: $0) }
     )
 
+    /// Prepared and saved by ``SafetyNetCAFTests`` through `CAFFileC`.
+    static let caf = SafetyNetRow(
+        name: "caf", fileType: .caf, fixture: TestBundleResources.shared.tabla_caf,
+        components: [.tags, .rating, .artwork, .markers, .iXML, .packet], foreignItems: SafetyNetCAFItem.foreignItems,
+        ownedItems: SafetyNetCAFItem.ownedItems, plant: { try SafetyNetCAFPlant.plant(in: $0) }
+    )
+
+    /// The caf row's audio as AAC, which adds a packet table.
+    static let cafAAC = SafetyNetRow(
+        name: "caf-aac", fileType: .caf, fixture: TestBundleResources.shared.tabla_caf,
+        components: caf.components, foreignItems: caf.foreignItems,
+        ownedItems: SafetyNetCAFItem.ownedItems, plant: { try SafetyNetCAFPlant.plant(in: $0) },
+        convert: { try CAFChunkBuilder.convertToAAC($0) }
+    )
+
     static let ogg = SafetyNetRow(
         name: "ogg", fileType: .ogg, fixture: TestBundleResources.shared.tabla_ogg,
         components: common, foreignItems: SafetyNetOggItem.foreignItems + [.unrelatedXattr],

@@ -22,6 +22,8 @@ enum SafetyNetItem: Hashable, Sendable, CustomStringConvertible {
     case riff(SafetyNetRIFFItem)
     /// Something in an AIFF's chunks.
     case aiff(SafetyNetAIFFItem)
+    /// Something in a CAF's chunks.
+    case caf(SafetyNetCAFItem)
     /// Something in an Ogg Vorbis or Opus file's comment header.
     case ogg(SafetyNetOggItem)
     /// Something in a Matroska file's tags, attachments or chapters.
@@ -43,6 +45,7 @@ enum SafetyNetItem: Hashable, Sendable, CustomStringConvertible {
         case let .id3(item): "ID3 \(item)"
         case let .riff(item): "RIFF \(item)"
         case let .aiff(item): "AIFF \(item)"
+        case let .caf(item): "CAF \(item)"
         case let .ogg(item): "Ogg \(item)"
         case let .matroska(item): "Matroska \(item)"
         case let .flac(item): "FLAC \(item)"
@@ -92,7 +95,7 @@ enum SafetyNetValue: Equatable, Sendable, CustomStringConvertible {
 struct SafetyNetSnapshot {
     private(set) var values: [SafetyNetItem: SafetyNetValue] = [:]
 
-    /// The ID3v2 tag, when an item asked for it: a RIFF file's `ID3 ` chunk, else the leading tag.
+    /// The ID3v2 tag, when an item asked for it: a RIFF, AIFF or CAF file's `ID3 ` chunk, else the leading tag.
     private(set) var id3Tag: ID3v2Frames.Tag?
 
     /// A RIFF file's chunks.
@@ -100,6 +103,9 @@ struct SafetyNetSnapshot {
 
     /// An AIFF or AIFF-C file's chunks.
     private(set) var aiff: AIFFChunks?
+
+    /// A CAF's chunks.
+    private(set) var caf: CAFChunks?
 
     /// A Matroska or WebM file's elements.
     private(set) var matroska: MatroskaElements?
@@ -129,6 +135,8 @@ struct SafetyNetSnapshot {
             riff = try RIFFChunks(data)
         } else if data.starts(with: Data("FORM".utf8)) {
             aiff = try AIFFChunks(data)
+        } else if data.starts(with: Data("caff".utf8)) {
+            caf = try CAFChunks(data)
         } else if data.starts(with: [0x1A, 0x45, 0xDF, 0xA3]) {
             matroska = try MatroskaElements(data)
         } else if data.starts(with: Data("OggS".utf8)) {
@@ -150,6 +158,8 @@ struct SafetyNetSnapshot {
         if items.contains(where: { if case .id3 = $0 { true } else { false } }) {
             if let chunks = riff?.chunks ?? aiff?.chunks {
                 id3Tag = try chunks.first { $0.id == "ID3 " || $0.id == "id3 " }.flatMap { try ID3v2Frames.tag(in: $0.payload) }
+            } else if let caf {
+                id3Tag = try caf.first("ID3 ").flatMap { try ID3v2Frames.tag(in: $0.payload) }
             } else {
                 id3Tag = try ID3v2Frames.tag(in: data)
             }
@@ -193,6 +203,9 @@ struct SafetyNetSnapshot {
 
         case let .aiff(aiffItem):
             try aiffItem.read(from: aiff)
+
+        case let .caf(cafItem):
+            try cafItem.read(from: caf)
 
         case let .ogg(oggItem):
             try oggItem.read(from: ogg)

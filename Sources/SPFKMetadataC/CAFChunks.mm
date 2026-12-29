@@ -1,0 +1,242 @@
+// Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-metadata
+
+#include <algorithm>
+#include <cstdio>
+#include <map>
+#include <memory>
+
+#import <AudioToolbox/AudioToolbox.h>
+#import <Foundation/Foundation.h>
+
+#import "CAFChunks.h"
+
+using namespace TagLib;
+
+namespace {
+const long long fileHeaderSize = 8;
+const long long chunkHeaderSize = 12;
+
+const std::vector<ByteVector> &payloadIDs() {
+    static const std::vector<ByteVector> ids = { "desc", "info", "ID3 ", "iXML", "mark", "regn", "strg" };
+    return ids;
+}
+
+bool contains(const std::vector<ByteVector> &ids, const ByteVector &id) {
+    return std::find(ids.begin(), ids.end(), id) != ids.end();
+}
+
+ByteVector readBytes(FILE *file, long long offset, size_t count) {
+    ByteVector bytes(static_cast<unsigned int>(count), '\0');
+
+    if (fseeko(file, offset, SEEK_SET) != 0) return ByteVector();
+
+    bytes.resize(static_cast<unsigned int>(fread(bytes.data(), 1, count, file)));
+    return bytes;
+}
+
+AudioFileID openAudioFile(const char *path, AudioFilePermissions permission) {
+    NSURL *url = [NSURL fileURLWithFileSystemRepresentation:path isDirectory:NO relativeToURL:nil];
+    AudioFileID file = nullptr;
+    const OSStatus status = AudioFileOpenURL((__bridge CFURLRef)url, permission, kAudioFileCAFType, &file);
+
+    if (status != noErr) {
+        NSLog(@"CAFChunks: Failed to open %s (%d)", path, (int)status);
+        return nullptr;
+    }
+
+    return file;
+}
+
+/// -1 when Core Audio cannot say.
+SInt64 packetCount(const char *path) {
+    AudioFileID file = openAudioFile(path, kAudioFileReadPermission);
+    if (!file) return -1;
+
+    UInt64 packets = 0;
+    UInt32 size = sizeof(packets);
+    const OSStatus status = AudioFileGetProperty(file, kAudioFilePropertyAudioDataPacketCount, &size, &packets);
+    AudioFileClose(file);
+
+    return status == noErr ? static_cast<SInt64>(packets) : -1;
+}
+
+UInt32 chunkCount(AudioFileID file, UInt32 code) {
+    UInt32 count = 0;
+    return AudioFileCountUserData(file, code, &count) == noErr ? count : 0;
+}
+
+/// The index of the `code` chunk holding `payload`, looked up for each edit because an earlier one
+/// can reorder the chunks. -1 when there is none.
+SInt64 indexOfChunk(AudioFileID file, UInt32 code, const ByteVector &payload) {
+    const UInt32 count = chunkCount(file, code);
+
+    for (UInt32 i = 0; i < count; i++) {
+        UInt32 size = 0;
+        if (AudioFileGetUserDataSize(file, code, i, &size) != noErr || size != payload.size()) continue;
+
+        ByteVector stored(size, '\0');
+        if (AudioFileGetUserData(file, code, i, &size, stored.data()) == noErr && stored == payload) return i;
+    }
+
+    return -1;
+}
+
+bool apply(AudioFileID file, const CAFChunks::Edit &edit) {
+    const UInt32 code = edit.id.toUInt(0, true);
+    SInt64 index = chunkCount(file, code);
+
+    if (edit.stored) {
+        index = indexOfChunk(file, code, *edit.stored);
+        if (index < 0) return false;
+    }
+
+    const OSStatus status = edit.replacement
+        ? AudioFileSetUserData(file, code, static_cast<UInt32>(index), edit.replacement->size(), edit.replacement->data())
+        : AudioFileRemoveUserData(file, code, static_cast<UInt32>(index));
+
+    if (status != noErr) NSLog(@"CAFChunks: Failed to write %s (%d)", edit.id.toHex().data(), (int)status);
+
+    return status == noErr;
+}
+
+/// Each chunk outside `ids`, `data` included, as its code and size. Core Audio reorders chunks and
+/// reuses `free`, so neither is part of it.
+std::vector<std::pair<ByteVector, long long>> otherChunks(const CAFChunks::Table &table, const std::vector<ByteVector> &ids) {
+    std::vector<std::pair<ByteVector, long long>> others;
+
+    for (const CAFChunks::Chunk &chunk : table.chunks) {
+        if (chunk.id != "free" && !contains(ids, chunk.id)) others.emplace_back(chunk.id, chunk.size);
+    }
+
+    std::sort(others.begin(), others.end());
+    return others;
+}
+
+std::vector<ByteVector> sorted(std::vector<ByteVector> payloads) {
+    std::sort(payloads.begin(), payloads.end());
+    return payloads;
+}
+} // namespace
+
+namespace CAFChunks {
+std::vector<ByteVector> Table::payloads(const ByteVector &id) const {
+    std::vector<ByteVector> payloads;
+
+    for (const Chunk &chunk : chunks) {
+        if (chunk.id == id) payloads.push_back(chunk.payload);
+    }
+
+    return payloads;
+}
+
+ByteVector Table::payload(const ByteVector &id) const {
+    const std::vector<ByteVector> all = payloads(id);
+    return all.empty() ? ByteVector() : all.front();
+}
+
+double Table::sampleRate() const {
+    const ByteVector description = payload("desc");
+    return description.size() >= 8 ? description.toFloat64BE(0) : 0;
+}
+
+Table read(const char *path) {
+    Table table;
+    const std::unique_ptr<FILE, int (*)(FILE *)> handle(fopen(path, "rb"), fclose);
+    FILE *file = handle.get();
+
+    if (!file || fseeko(file, 0, SEEK_END) != 0) return table;
+
+    const long long length = ftello(file);
+
+    if (length < fileHeaderSize || !readBytes(file, 0, fileHeaderSize).startsWith("caff")) return table;
+
+    table.state = State::Malformed;
+    long long offset = fileHeaderSize;
+    int dataChunks = 0;
+
+    while (offset < length) {
+        const ByteVector header = readBytes(file, offset, chunkHeaderSize);
+        if (header.size() < chunkHeaderSize) return table;
+
+        Chunk chunk = { header.mid(0, 4), header.toLongLong(4u, true), ByteVector() };
+
+        if (chunk.id == "data") {
+            dataChunks++;
+
+            if (chunk.size == -1) {
+                table.state = State::Unfinished;
+                return table;
+            }
+        }
+
+        if (chunk.size < 0 || chunk.size > length - offset - chunkHeaderSize) return table;
+
+        if (contains(payloadIDs(), chunk.id)) {
+            // Past what one Core Audio call can write, or TagLib can hold.
+            if (chunk.size > INT32_MAX) return table;
+
+            chunk.payload = readBytes(file, offset + chunkHeaderSize, static_cast<size_t>(chunk.size));
+            if (chunk.payload.size() != chunk.size) return table;
+        }
+
+        offset += chunkHeaderSize + chunk.size;
+        table.chunks.push_back(chunk);
+    }
+
+    if (dataChunks == 1) table.state = State::Complete;
+
+    return table;
+}
+
+void append(std::vector<Edit> &edits, const Table &table, const ByteVector &id, const ByteVector &payload, unsigned long owner) {
+    const std::vector<ByteVector> stored = table.payloads(id);
+
+    if (payload.isEmpty()) {
+        for (const ByteVector &chunk : stored)
+            edits.push_back({ id, chunk, std::nullopt, owner });
+    } else if (stored.empty()) {
+        edits.push_back({ id, std::nullopt, payload, owner });
+    } else if (stored.front() != payload) {
+        edits.push_back({ id, stored.front(), payload, owner });
+    }
+}
+
+bool write(const char *path, const Table &before, std::vector<Edit> &edits) {
+    const SInt64 packets = packetCount(path);
+    AudioFileID file = openAudioFile(path, kAudioFileReadWritePermission);
+
+    if (!file) return false;
+
+    std::vector<ByteVector> ids;
+    std::map<ByteVector, std::vector<ByteVector>> expected;
+
+    for (const Edit &edit : edits) {
+        if (!contains(ids, edit.id)) {
+            ids.push_back(edit.id);
+            expected[edit.id] = before.payloads(edit.id);
+        }
+
+        std::vector<ByteVector> &payloads = expected[edit.id];
+
+        if (edit.stored) {
+            if (const auto it = std::find(payloads.begin(), payloads.end(), *edit.stored); it != payloads.end()) payloads.erase(it);
+        }
+
+        if (edit.replacement) payloads.push_back(*edit.replacement);
+
+        apply(file, edit);
+    }
+
+    const bool closed = AudioFileClose(file) == noErr;
+    const Table after = read(path);
+    const bool intact = closed && after.state == State::Complete && otherChunks(after, ids) == otherChunks(before, ids) &&
+        packetCount(path) == packets;
+
+    if (!intact) NSLog(@"CAFChunks: %s did not read back as it was before the write", path);
+
+    for (Edit &edit : edits)
+        edit.written = intact && sorted(after.payloads(edit.id)) == sorted(expected[edit.id]);
+
+    return true;
+}
+} // namespace CAFChunks
