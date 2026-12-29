@@ -16,6 +16,9 @@ extension MetaAudioFileDescription {
     /// failed to write, or that the container cannot store is left as the file has it, and
     /// ``MetadataError/incompleteSave(written:failures:)`` then names each, after everything else
     /// is written. Any other error means nothing was written.
+    ///
+    /// A CAF whose row predates the CAF reader takes the file's values first (``hasStaleTagRead``);
+    /// when that read fails, nothing is written.
     public mutating func save(
         dirtyFlags: Set<MetadataDirtyFlag> = [.tags],
         storedXMPPacket: StoredXMPPacketWrite = .keep
@@ -26,6 +29,11 @@ extension MetaAudioFileDescription {
 
         if storedXMPPacket != .keep, !(fileType.map(StoredXMPPacketWrite.fileTypes.contains) ?? false) {
             throw MetadataError.unsupportedFormat(fileType?.utType, .xmp)
+        }
+
+        // The row never showed what such a file holds, so writing it as it is would erase that.
+        if fileType == .caf, hasStaleTagRead, !dirtyFlags.isDisjoint(with: [.tags, .artwork, .markers]) {
+            guard refreshStaleTagRead() else { throw MetadataError.readFailed(.tags, url) }
         }
 
         let unstorable = unstorableFlags(in: dirtyFlags)

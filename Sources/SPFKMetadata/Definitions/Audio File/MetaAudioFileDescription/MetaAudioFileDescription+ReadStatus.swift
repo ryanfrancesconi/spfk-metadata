@@ -7,7 +7,7 @@ internal import SPFKMetadataC
 
 extension MetaAudioFileDescription {
     /// The reads `init(parsing:)` makes for each component that can fail apart from the rest. A
-    /// WAV's are one open, which the parse needs whole, so none of them is here.
+    /// WAV's are one open, which the parse needs whole, and so are a CAF's, so none of them is here.
     struct ParseReads: Sendable {
         var tags: @Sendable (URL, AudioFileType?) throws -> TagProperties = { try TagProperties(url: $0, fileType: $1) }
 

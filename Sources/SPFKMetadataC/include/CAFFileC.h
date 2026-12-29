@@ -66,7 +66,7 @@ typedef NS_ENUM(NSInteger, CAFFileRefusal) {
 /// has none. A region of any other shape is not listed, and is kept by every save.
 @property(nonatomic, strong, nullable) NSArray *regions;
 
-/// The XMP packet in the ID3 tag's `PRIV` frame. Set by `load`.
+/// The XMP packet in the ID3 tag's `PRIV` frame.
 @property(nullable, nonatomic) NSString *xmpPacket;
 
 @property(nonatomic, strong, nonnull) NSString *path;
@@ -92,8 +92,7 @@ typedef NS_ENUM(NSInteger, CAFFileRefusal) {
 /// False when Core Audio does not open the file as a CAF. Reads a file `save` would refuse.
 - (bool)load;
 
-/// `load`'s audio properties, `info` strings, ID3 properties, rating and iXML: everything but the
-/// markers, regions, XMP packet and artwork.
+/// Everything `load` reads but the markers, regions and artwork.
 - (bool)loadTags;
 
 /// Writes in place the chunks whose content changes, never moving the audio, then reads them back.

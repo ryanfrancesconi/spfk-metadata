@@ -5,7 +5,8 @@ import SPFKAudioBase
 import SPFKMetadataBase
 internal import SPFKMetadataC
 
-/// The BEXT and iXML chunks of WAV and FLAC files, read and written apart from the tags.
+/// The BEXT and iXML chunks of WAV and FLAC files, read and written apart from the tags. A CAF's
+/// are read only; its BEXT is iXML's `<BEXT>` element.
 ///
 /// A write changes only its own chunk; an edited BEXT keeps the stored bytes of every field it leaves alone.
 public enum ProductionChunks {}
@@ -13,7 +14,7 @@ public enum ProductionChunks {}
 // MARK: - BEXT
 
 extension ProductionChunks {
-    /// Nil when the file has none, can't be opened, or is not WAV or FLAC.
+    /// Nil when the file has none, can't be opened, or is not WAV, FLAC or CAF.
     public static func readBEXT(from url: URL, fileType: AudioFileType) -> BEXTDescription? {
         switch fileType {
         case .wav:
@@ -25,6 +26,11 @@ extension ProductionChunks {
             let file = FlacFileC(path: url.path)
             guard file.load() else { return nil }
             return file.bextDescription
+
+        case .caf:
+            let file = CAFFileC(path: url.path)
+            guard file.loadTags() else { return nil }
+            return file.parsedBEXT
 
         default:
             return nil
@@ -56,7 +62,8 @@ extension ProductionChunks {
 // MARK: - iXML
 
 extension ProductionChunks {
-    /// The chunk's text as stored. Nil when the file has none, can't be opened, or is not WAV or FLAC.
+    /// The chunk's text as stored. Nil when the file has none, can't be opened, or is not WAV, FLAC
+    /// or CAF.
     public static func readIXML(from url: URL, fileType: AudioFileType) -> String? {
         switch fileType {
         case .wav:
@@ -67,6 +74,11 @@ extension ProductionChunks {
         case .flac:
             let file = FlacFileC(path: url.path)
             guard file.load() else { return nil }
+            return file.iXML
+
+        case .caf:
+            let file = CAFFileC(path: url.path)
+            guard file.loadTags() else { return nil }
             return file.iXML
 
         default:

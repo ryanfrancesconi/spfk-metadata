@@ -20,15 +20,28 @@
 
     ]
   },
+  "riffInfoFields" : {
+    "fields" : {
+
+    }
+  },
   "tagProperties" : {
+    "audioProperties" : {
+      "bitRate" : 2304,
+      "bitsPerChannel" : 24,
+      "channelCount" : 2,
+      "duration" : 4.3939166666666667,
+      "sampleRate" : 48000
+    },
     "data" : {
       "customTags" : {
 
       },
       "tags" : {
-
+        "artist" : "Soundiro",
+        "comment" : "Soundiro"
       }
     }
   },
-  "tagReaderVersion" : 1
+  "tagReaderVersion" : 2
 }

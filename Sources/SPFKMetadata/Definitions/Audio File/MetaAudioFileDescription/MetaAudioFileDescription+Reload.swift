@@ -6,7 +6,7 @@ import SPFKMetadataBase
 internal import SPFKMetadataC
 
 extension MetaAudioFileDescription {
-    /// Re-reads the file's tags and, for WAV and FLAC, its BEXT and iXML, leaving markers, artwork,
+    /// Re-reads the file's tags and, for WAV, FLAC and CAF, its BEXT and iXML, leaving markers, artwork,
     /// the audio format and URL properties as they are. What it reads is no longer in
     /// ``readStatus``.
     ///
@@ -29,6 +29,19 @@ extension MetaAudioFileDescription {
             riffInfoFields = nil
 
             readEmbeddedMetadata(from: waveFile)
+            readStatus.failed.subtract([.tags, .bext, .ixml])
+
+        case .caf:
+            let cafFile = CAFFileC(path: url.path)
+
+            guard cafFile.loadTags() else {
+                throw MetadataError.openFailed(url)
+            }
+
+            let audioProperties = tagProperties.audioProperties
+            tagProperties = TagProperties()
+            readEmbeddedMetadata(from: cafFile)
+            tagProperties.audioProperties = audioProperties ?? tagProperties.audioProperties
             readStatus.failed.subtract([.tags, .bext, .ixml])
 
         default:
@@ -62,6 +75,13 @@ extension MetaAudioFileDescription {
         bextDescription = waveFile.bextDescription?.validated()
 
         riffInfoFields = tagProperties.load(waveFile: waveFile)
+    }
+
+    /// A CAF's `info` and ID3 tags, its iXML as stored and the BEXT within it.
+    mutating func readEmbeddedMetadata(from cafFile: CAFFileC) {
+        iXMLMetadata = cafFile.iXML
+        bextDescription = cafFile.parsedBEXT
+        riffInfoFields = tagProperties.load(cafFile: cafFile)
     }
 
     /// FLAC's iXML and BEXT APPLICATION blocks, iXML as stored.

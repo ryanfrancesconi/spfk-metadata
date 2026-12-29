@@ -15,6 +15,15 @@ extension AudioMarkerDescriptionCollection {
             throw MetadataError.unsupportedFormat(nil, .markers)
         }
 
+        // Core Audio's marker list, which the switch below reads, reaches only a CAF's first list.
+        if fileType == .caf {
+            let cafFile = CAFFileC(path: url.path)
+            guard cafFile.load() else { throw MetadataError.readFailed(.markers, url) }
+
+            self = cafFile.markerCollection
+            return
+        }
+
         switch fileType.markerStorage {
         case .mp4Chapters:
             // AVFoundation covers files with neither a QuickTime nor a Nero chapter list.

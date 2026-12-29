@@ -14,10 +14,20 @@ extension TagProperties {
         try load(url: url, fileType: fileType)
     }
 
-    /// Adds the file's tags over what is already held; nothing is cleared first. A WAV's are read
-    /// as its parse reads them: INFO, then ID3 over it.
+    /// Adds the file's tags over what is already held; nothing is cleared first. A WAV's and a CAF's
+    /// are read as their parse reads them: INFO, then ID3 over it.
     public mutating func load(url: URL, fileType: AudioFileType? = nil) throws {
-        if (fileType ?? AudioFileType(url: url)) == .wav {
+        let fileType = fileType ?? AudioFileType(url: url)
+
+        if fileType == .caf {
+            let cafFile = CAFFileC(path: url.path)
+            guard cafFile.loadTags() else { throw MetadataError.readFailed(.tags, url) }
+
+            load(cafFile: cafFile)
+            return
+        }
+
+        if fileType == .wav {
             let waveFile = WaveFileC(path: url.path)
             guard waveFile.loadTags() else { throw MetadataError.readFailed(.tags, url) }
 

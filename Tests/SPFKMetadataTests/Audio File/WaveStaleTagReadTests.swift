@@ -113,7 +113,16 @@ final class WaveStaleTagReadTests: BinTestCase {
         #expect(stale.staleTagReadRecoversText() == nil)
     }
 
-    /// Only WAV INFO was ever read as empty.
+    /// The version rose for another format; re-reading every WAV that holds a date would be the cost.
+    @Test func aReadAtTheLastWaveVersionIsNotStale() async throws {
+        var description = try await staleDescription(of: latin1Wave())
+        description.tagProperties.tags[.date] = "2026"
+        description.tagReaderVersion = 1
+
+        #expect(!description.hasStaleTagRead)
+    }
+
+    /// Only a WAV's INFO was ever read as empty, and only a CAF not read at all.
     @Test func otherFormatsAreNeverStale() async throws {
         var description = try await MetaAudioFileDescription(parsing: copyToBin(url: TestBundleResources.shared.mp3_id3))
         description.tagProperties[.album] = ""

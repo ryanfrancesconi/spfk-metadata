@@ -17,9 +17,15 @@ public enum StoredXMPPacketWrite: Sendable, Hashable {
     public static let fileTypes: Set<AudioFileType> = [.wav, .mp3]
 
     /// The packet the file stores, as written: unlike a toolkit read, no native metadata is
-    /// merged in. `nil` when there is none, or for a format outside ``fileTypes``.
+    /// merged in. Reads a CAF too. `nil` when there is none, or for any other format outside
+    /// ``fileTypes``.
     public static func storedPacket(in url: URL) -> String? {
-        TagLibBridge.storedXMPPacket(url.path)
+        if let packet = TagLibBridge.storedXMPPacket(url.path) { return packet }
+
+        guard AudioFileType(url: url) == .caf else { return nil }
+
+        let cafFile = CAFFileC(path: url.path)
+        return cafFile.loadTags() ? cafFile.xmpPacket : nil
     }
 
     /// Writes the packet alone, leaving every native chunk as it is on disk. Nothing for ``keep``.

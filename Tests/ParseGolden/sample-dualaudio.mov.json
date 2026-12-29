@@ -56,7 +56,7 @@
       }
     }
   },
-  "tagReaderVersion" : 1,
+  "tagReaderVersion" : 2,
   "trackReaderVersion" : 8,
   "videoTrack" : {
     "codec" : "avc1",

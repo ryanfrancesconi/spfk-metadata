@@ -83,8 +83,8 @@ final class MetadataErrorSiteTests: BinTestCase {
     }
 
     @Test func markerReadOfTypeWithoutMarkers() async {
-        await #expect(throws: MetadataError.unsupportedFormat(AudioFileType.caf.utType, .markers)) {
-            try await AudioMarkerDescriptionCollection(url: TestBundleResources.shared.tabla_caf)
+        await #expect(throws: MetadataError.unsupportedFormat(AudioFileType.au.utType, .markers)) {
+            try await AudioMarkerDescriptionCollection(url: TestBundleResources.shared.sine_au)
         }
     }
 

@@ -7,19 +7,28 @@ internal import SPFKMetadataC
 extension MetaAudioFileDescription {
     /// Version 1 reads WAV INFO text that isn't valid UTF-8 as Latin-1, where earlier reads
     /// returned it empty, and keeps an INFO date that extends the ID3 one, where earlier reads
-    /// kept the ID3 year.
-    public static let currentTagReaderVersion = 1
+    /// kept the ID3 year. Version 2 reads a CAF, where earlier reads found nothing.
+    public static let currentTagReaderVersion = 2
 
-    /// Whether these are a WAV's tags read by an older reader: one that may have read a value as
-    /// empty or a date short, or one that read the INFO fields no tag maps as custom tags. Only a
-    /// description holding a custom tag can be the second.
+    /// The first version whose read of a WAV is not stale.
+    private static let waveTextReaderVersion = 1
+
+    /// The first version whose read of a CAF is not stale.
+    private static let cafReaderVersion = 2
+
+    /// Whether these are a WAV's or a CAF's tags read by an older reader. A WAV's may have read a
+    /// value as empty or a date short, or read the INFO fields no tag maps as custom tags; only a
+    /// description holding a custom tag can be the second. A CAF's read nothing at all.
     public var hasStaleTagRead: Bool {
-        guard fileType == .wav else { return false }
-        return hasStaleTextRead || (riffInfoFields == nil && tagProperties.customTags.isNotEmpty)
+        switch fileType {
+        case .wav: hasStaleTextRead || (riffInfoFields == nil && tagProperties.customTags.isNotEmpty)
+        case .caf: (tagReaderVersion ?? 0) < Self.cafReaderVersion
+        default: false
+        }
     }
 
     private var hasStaleTextRead: Bool {
-        guard (tagReaderVersion ?? 0) < Self.currentTagReaderVersion else { return false }
+        guard (tagReaderVersion ?? 0) < Self.waveTextReaderVersion else { return false }
         return tagProperties.tags[.date] != nil || tagProperties.tags.values.contains("")
             || tagProperties.customTags.values.contains("")
     }
@@ -27,8 +36,18 @@ extension MetaAudioFileDescription {
     /// Fills each tag held empty with the file's value and replaces a held date the file's
     /// extends, leaving every other value alone, and stamps ``tagReaderVersion``. Where
     /// ``riffInfoFields`` is nil, reads them and drops each custom tag the file holds as one of
-    /// them rather than in ID3. False, changing nothing, when the file can't be read.
+    /// them rather than in ID3. A CAF takes every value it lacks: tags, BEXT, iXML, markers and
+    /// artwork. False, changing nothing, when the file can't be read.
     public mutating func refreshStaleTagRead() -> Bool {
+        if fileType == .caf {
+            let cafFile = CAFFileC(path: url.path)
+            guard url.exists, cafFile.load() else { return false }
+
+            takeMissingValues(from: cafFile)
+            tagReaderVersion = Self.currentTagReaderVersion
+            return true
+        }
+
         let waveFile = WaveFileC(path: url.path)
         guard url.exists, waveFile.loadTags() else { return false }
 
@@ -86,8 +105,8 @@ extension MetaAudioFileDescription {
     }
 
     /// Whether ``refreshStaleTagRead()`` would recover text, for a description whose pending edit
-    /// it must not touch; nil when no text is stale or the file can't be read. Reads the file;
-    /// changes nothing.
+    /// it must not touch; nil when no text is stale or the file can't be read. Nil for a CAF, whose
+    /// save takes what the row lacks. Reads the file; changes nothing.
     public func staleTagReadRecoversText() -> Bool? {
         guard fileType == .wav, hasStaleTextRead else { return nil }
 

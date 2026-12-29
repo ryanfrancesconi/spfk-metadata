@@ -117,11 +117,30 @@ extension MetaAudioFileDescription {
         readEmbeddedMetadata(from: flacFile)
     }
 
+    /// Everything but the audio format, from one open.
+    private mutating func loadCAF() {
+        let cafFile = CAFFileC(path: url.path)
+
+        guard cafFile.load() else {
+            readStatus.failed.formUnion([.tags, .bext, .ixml, .markers, .artwork])
+            return
+        }
+
+        readEmbeddedMetadata(from: cafFile)
+        markerCollection = cafFile.markerCollection
+        artwork.pictureRef = cafFile.tagPicture?.pictureRef
+    }
+
     private mutating func load(_ reads: ParseReads) async {
+        if fileType == .caf {
+            loadCAF()
+            return
+        }
+
         do {
             tagProperties = try reads.tags(url, fileType)
         } catch {
-            // TagLib reads no tags from a container nothing can write them to (.caf).
+            // TagLib reads no tags from a container nothing can write them to (.w64).
             if canStoreTags { readStatus.failed.insert(.tags) }
         }
 

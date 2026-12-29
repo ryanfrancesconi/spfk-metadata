@@ -102,7 +102,7 @@ static bool isStoredPicture(TagPictureRef *_Nullable picture, TagPictureRef *_Nu
     return [self read:false];
 }
 
-/// The tags, iXML and audio properties, and with `everything` the other components too.
+/// The tags, XMP packet, iXML and audio properties, and with `everything` the other components too.
 - (bool)read:(bool)everything {
     if (![self readAudioProperties]) return false;
 
@@ -113,10 +113,9 @@ static bool isStoredPicture(TagPictureRef *_Nullable picture, TagPictureRef *_Nu
 
     CAFTagFile tagFile(table.payload("ID3 "));
     _id3Properties = propertiesInTag(tagFile);
+    _xmpPacket = xmpPacketInTag(tagFile->ID3v2Tag());
 
     if (everything) {
-        _xmpPacket = xmpPacketInTag(tagFile->ID3v2Tag());
-
         TagPictureRef *pictureRef = [TagPicture readFromTag:tagFile->ID3v2Tag()];
         _tagPicture = pictureRef ? [[TagPicture alloc] initWithPicture:pictureRef] : nil;
 

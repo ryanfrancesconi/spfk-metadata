@@ -32,10 +32,18 @@ extension TagProperties {
             }
         }
 
+        fields.infoTitle = loadID3(waveFile.id3Properties as? [String: String] ?? [:])
+        return fields
+    }
+
+    /// The ID3 `properties` over the info tags already held, so ID3 wins where both hold a key,
+    /// except that an info date extending the ID3 one is kept. Returns the info title when ID3's
+    /// replaced it with another.
+    mutating func loadID3(_ properties: [String: String]) -> String? {
         let infoDate = data.tags[.date]
         let infoTitle = data.tags[.title]
 
-        for (key, value) in waveFile.id3Properties as? [String: String] ?? [:] {
+        for (key, value) in properties {
             data.set(taglibKey: key, value: value)
         }
 
@@ -43,11 +51,8 @@ extension TagProperties {
             data.tags[.date] = infoDate
         }
 
-        if let infoTitle, infoTitle.isNotEmpty, infoTitle != data.tags[.title] {
-            fields.infoTitle = infoTitle
-        }
-
-        return fields
+        guard let infoTitle, infoTitle.isNotEmpty, infoTitle != data.tags[.title] else { return nil }
+        return infoTitle
     }
 
     /// The tags with an INFO field, keyed by its ID.
