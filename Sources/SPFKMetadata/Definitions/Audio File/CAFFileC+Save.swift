@@ -37,14 +37,20 @@ extension CAFFileC {
     /// `loadTags()`: each `info` string whose tag or field differs, and the whole ID3 property map
     /// when any text does. The rating alone changes only its own frame. Nothing when nothing differs.
     ///
+    /// A tag only the Apple Loops chunk holds is written once an edit changes it, never copied as it
+    /// is: the chunk stays its one source, so what Logic Pro later writes there shows.
+    ///
     /// With nil `infoFields`, every `info` key no tag maps is left as the file has it.
     func setTagChanges(_ tags: TagProperties, infoFields: RIFFInfoFields?, storedIn stored: CAFFileC) {
         var storedTags = TagProperties()
-        let storedFields = storedTags.load(cafFile: stored)
+        let storedFields = storedTags.loadOwnTags(cafFile: stored)
+        let shownTags = tags
+        var tags = tags
+        tags.data = tags.data.removingUnedited(appleLoop: stored.loopTags, stored: storedTags.data)
 
         let fieldChanges = (infoFields?.infoChanges(from: storedFields) ?? [:])
             .filter { RIFFInfoFields.isCAFField($0.key) }
-            .merging(tags.cafInfo(of: infoFields?.tagsToMirror ?? [])) { $1 }
+            .merging(shownTags.cafInfo(of: infoFields?.tagsToMirror ?? [])) { $1 }
 
         var storedText = storedTags.data
         var text = tags.data

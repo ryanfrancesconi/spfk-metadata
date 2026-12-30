@@ -7,22 +7,27 @@ internal import SPFKMetadataC
 extension MetaAudioFileDescription {
     /// Version 1 reads WAV INFO text that isn't valid UTF-8 as Latin-1, where earlier reads
     /// returned it empty, and keeps an INFO date that extends the ID3 one, where earlier reads
-    /// kept the ID3 year. Version 2 reads a CAF, where earlier reads found nothing.
-    public static let currentTagReaderVersion = 2
+    /// kept the ID3 year. Version 2 reads a CAF, where earlier reads found nothing. Version 3
+    /// reads an Apple Loop's own strings.
+    public static let currentTagReaderVersion = 3
 
     /// The first version whose read of a WAV is not stale.
     private static let waveTextReaderVersion = 1
 
-    /// The first version whose read of a CAF is not stale.
+    /// The first version that reads a CAF. What a row it read lacks was removed.
     private static let cafReaderVersion = 2
+
+    /// The first version whose read of a CAF is not stale.
+    private static let appleLoopReaderVersion = 3
 
     /// Whether these are a WAV's or a CAF's tags read by an older reader. A WAV's may have read a
     /// value as empty or a date short, or read the INFO fields no tag maps as custom tags; only a
-    /// description holding a custom tag can be the second. A CAF's read nothing at all.
+    /// description holding a custom tag can be the second. A CAF's read nothing at all, or
+    /// not its Apple Loops strings.
     public var hasStaleTagRead: Bool {
         switch fileType {
         case .wav: hasStaleTextRead || (riffInfoFields == nil && tagProperties.customTags.isNotEmpty)
-        case .caf: (tagReaderVersion ?? 0) < Self.cafReaderVersion
+        case .caf: (tagReaderVersion ?? 0) < Self.appleLoopReaderVersion
         default: false
         }
     }
@@ -36,14 +41,21 @@ extension MetaAudioFileDescription {
     /// Fills each tag held empty with the file's value and replaces a held date the file's
     /// extends, leaving every other value alone, and stamps ``tagReaderVersion``. Where
     /// ``riffInfoFields`` is nil, reads them and drops each custom tag the file holds as one of
-    /// them rather than in ID3. A CAF takes every value it lacks: tags, BEXT, iXML, markers and
-    /// artwork. False, changing nothing, when the file can't be read.
+    /// them rather than in ID3. A CAF never read takes every value it lacks: tags, BEXT, iXML,
+    /// markers and artwork; one read without its Apple Loops strings takes only those. False,
+    /// changing nothing, when the file can't be read.
     public mutating func refreshStaleTagRead() -> Bool {
         if fileType == .caf {
             let cafFile = CAFFileC(path: url.path)
-            guard url.exists, cafFile.load() else { return false }
+            let wasRead = (tagReaderVersion ?? 0) >= Self.cafReaderVersion
+            guard url.exists, wasRead ? cafFile.loadTags() : cafFile.load() else { return false }
 
-            takeMissingValues(from: cafFile)
+            if wasRead {
+                tagProperties.data.fillMissing(fromAppleLoop: cafFile.loopTags)
+            } else {
+                takeMissingValues(from: cafFile)
+            }
+
             tagReaderVersion = Self.currentTagReaderVersion
             return true
         }

@@ -104,6 +104,49 @@ final class CAFReadTests: BinTestCase {
         #expect(throws: MetadataError.openFailed(url)) { try StoredAudioMetadata(url: url) }
     }
 
+    // MARK: - Apple Loops
+
+    /// The file's own tags win, and the containers compared for alignment stay the file's own.
+    @Test func aLoopsStringsShowWhereTheFileHasNoTag() async throws {
+        let url = try taggedCAF()
+        try CAFTestFile.addLoop(url)
+
+        var expected = Self.tags
+        expected.tags[.genre] = "Dubstep"
+        expected.tags[.initialKey] = "Ab Minor"
+        expected.customTags.merge([
+            "CATEGORY": "Bass", "SUBCATEGORY": "Synthetic Bass", "DESCRIPTORS": "Single,Electric", "BEAT COUNT": "8",
+        ]) { $1 }
+
+        #expect(expected.tags[.timeSignature] == "3/4")
+        #expect(try await MetaAudioFileDescription(parsing: url).tagProperties.data == expected)
+        #expect(try TagProperties(url: url).data == expected)
+
+        let stored = try StoredAudioMetadata(url: url)
+        #expect(stored.tags.tags[.genre] == nil)
+        #expect(stored.info.tags[.genre] == nil)
+        #expect(stored.appleLoop.tags[.genre] == "Dubstep")
+    }
+
+    /// Version 2 read everything else, so what such a row lacks was removed.
+    @Test func aRowReadBeforeLoopsTakesOnlyTheirStrings() throws {
+        let url = try taggedCAF()
+        try CAFTestFile.addLoop(url)
+        var row = MetaAudioFileDescription(url: url, fileType: .caf)
+        row.tagProperties.tags = [.title: "Edited title"]
+        row.tagReaderVersion = 2
+        #expect(row.hasStaleTagRead)
+
+        let refreshed = row.refreshStaleTagRead()
+        #expect(refreshed)
+
+        #expect(row.tagProperties.tags == [.title: "Edited title", .genre: "Dubstep", .timeSignature: "4/4", .initialKey: "Ab Minor"])
+        #expect(row.bextDescription == nil)
+        #expect(row.artwork.cgImage == nil)
+        #expect(row.markerCollection.markerDescriptions.isEmpty)
+        #expect(!row.hasStaleTagRead)
+    }
+
     // MARK: - Stored rows
 
     @Test func aStaleRowTakesEverythingTheFileHolds() throws {

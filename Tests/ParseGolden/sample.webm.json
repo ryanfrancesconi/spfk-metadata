@@ -53,7 +53,7 @@
       }
     }
   },
-  "tagReaderVersion" : 2,
+  "tagReaderVersion" : 3,
   "trackReaderVersion" : 8,
   "videoTrack" : {
     "codec" : "vp09",

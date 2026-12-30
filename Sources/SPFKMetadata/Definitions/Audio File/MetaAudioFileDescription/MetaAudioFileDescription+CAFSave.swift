@@ -10,7 +10,8 @@ extension MetaAudioFileDescription {
     /// when nothing could be saved.
     ///
     /// BEXT and iXML are one chunk, so either one writes it from both, and the description then
-    /// holds what the chunk does.
+    /// holds what the chunk does. It then also holds each tag the file still states in its Apple
+    /// Loops chunk, which a removal does not reach.
     mutating func saveCAF(
         _ writable: Set<MetadataComponent>, storedXMPPacket: StoredXMPPacketWrite
     ) throws -> Set<MetadataComponent> {
@@ -49,6 +50,10 @@ extension MetaAudioFileDescription {
         if file.iXMLNeedsSave, failed.isDisjoint(with: [.bext, .ixml]) {
             iXMLMetadata = file.iXML
             bextDescription = file.bextDescription(sampleRate: bextDescription?.sampleRate ?? stored.audioPropertiesC?.sampleRate)
+        }
+
+        if writable.contains(.tags), !failed.contains(.tags) {
+            tagProperties.data.fillMissing(fromAppleLoop: stored.loopTags)
         }
 
         if writable.contains(.artwork), !failed.contains(.artwork), pictureRefToWrite == nil {

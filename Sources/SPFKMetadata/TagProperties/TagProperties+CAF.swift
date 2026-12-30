@@ -6,10 +6,18 @@ import SPFKMetadataBase
 internal import SPFKMetadataC
 
 extension TagProperties {
-    /// The `info` strings, then the ID3 tag over them (``loadID3(_:)``), and the audio properties.
-    /// Returns the `info` keys no tag maps, as a WAV's load does.
+    /// The file's own tags (``loadOwnTags(cafFile:)``), then an Apple Loop's strings where it has no
+    /// tag of its own.
     @discardableResult
     mutating func load(cafFile: CAFFileC) -> RIFFInfoFields {
+        let fields = loadOwnTags(cafFile: cafFile)
+        data.fillMissing(fromAppleLoop: cafFile.loopTags)
+        return fields
+    }
+
+    /// The `info` strings, then the ID3 tag over them (``loadID3(_:)``), and the audio properties.
+    /// Returns the `info` keys no tag maps, as a WAV's load does.
+    mutating func loadOwnTags(cafFile: CAFFileC) -> RIFFInfoFields {
         if let value = cafFile.audioPropertiesC {
             audioProperties = AudioFormatProperties(cObject: value)
         }
@@ -78,7 +86,7 @@ extension TagProperties {
     }
 
     /// Every tag and `info` field, with the artwork and XMP packet the same ID3 tag holds. An `info`
-    /// key that describes the encoding or is private stays.
+    /// key that describes the encoding or is private stays, and so does an Apple Loop's chunk.
     static func removeAllCAFTags(in url: URL) throws {
         let stored = CAFFileC(path: url.path)
         guard stored.loadTags() else { throw MetadataError.removeFailed(.tags, url) }

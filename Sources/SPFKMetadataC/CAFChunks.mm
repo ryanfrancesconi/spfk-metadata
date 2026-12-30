@@ -21,6 +21,12 @@ const std::vector<ByteVector> &payloadIDs() {
     return ids;
 }
 
+/// 29819273-B5BF-4AEF-B78D-62D1EF90BB2C, as Logic Pro and GarageBand write it.
+const ByteVector &appleLoopID() {
+    static const ByteVector id("\x29\x81\x92\x73\xb5\xbf\x4a\xef\xb7\x8d\x62\xd1\xef\x90\xbb\x2c", 16);
+    return id;
+}
+
 bool contains(const std::vector<ByteVector> &ids, const ByteVector &id) {
     return std::find(ids.begin(), ids.end(), id) != ids.end();
 }
@@ -134,6 +140,14 @@ ByteVector Table::payload(const ByteVector &id) const {
     return all.empty() ? ByteVector() : all.front();
 }
 
+ByteVector Table::appleLoopStrings() const {
+    for (const Chunk &chunk : chunks) {
+        if (chunk.id == "uuid" && chunk.payload.startsWith(appleLoopID())) return chunk.payload.mid(appleLoopID().size());
+    }
+
+    return ByteVector();
+}
+
 double Table::sampleRate() const {
     const ByteVector description = payload("desc");
     return description.size() >= 8 ? description.toFloat64BE(0) : 0;
@@ -171,7 +185,10 @@ Table read(const char *path) {
 
         if (chunk.size < 0 || chunk.size > length - offset - chunkHeaderSize) return table;
 
-        if (contains(payloadIDs(), chunk.id)) {
+        const bool isAppleLoop = chunk.id == "uuid" && chunk.size >= appleLoopID().size() &&
+            readBytes(file, offset + chunkHeaderSize, appleLoopID().size()) == appleLoopID();
+
+        if (isAppleLoop || contains(payloadIDs(), chunk.id)) {
             // Past what one Core Audio call can write, or TagLib can hold.
             if (chunk.size > INT32_MAX) return table;
 

@@ -125,6 +125,82 @@ final class CAFSaveTests: BinTestCase {
         #expect(try info(url)["title"] == "ID3 title")
     }
 
+    // MARK: - Apple Loops
+
+    /// With no tag of its own.
+    private func loopCAF() throws -> URL {
+        let url = bin.appendingPathComponent("loop.caf")
+        try FileManager.default.copyItem(at: TestBundleResources.shared.tabla_caf, to: url)
+        try CAFChunkBuilder.rewrite(url) { $0.removeAll { $0.id == "info" } }
+        try CAFTestFile.addLoop(url)
+        return url
+    }
+
+    private func loopChunks(_ url: URL) throws -> [Data] {
+        try CAFChunks(contentsOf: url).payloads("uuid")
+    }
+
+    /// Copied into the file's tags, they would hide what Logic later writes to the chunk.
+    @Test func anUnrelatedEditLeavesALoopsStringsWhereTheyAre() async throws {
+        let url = try loopCAF()
+        let chunks = try loopChunks(url)
+
+        let saved = try await save(url) { $0.tagProperties[.title] = "New title" }
+
+        #expect(try id3(url) == ["TITLE": "New title"])
+        #expect(try info(url)["genre"] == nil)
+        #expect(try loopChunks(url) == chunks)
+        #expect(try await MetaAudioFileDescription(parsing: url).tagProperties.data == saved.description.tagProperties.data)
+        #expect(saved.description.tagProperties.tags[.genre] == "Dubstep")
+    }
+
+    @Test func anEditedLoopStringBecomesTheFilesOwnTag() async throws {
+        let url = try loopCAF()
+        let chunks = try loopChunks(url)
+
+        try await save(url) {
+            $0.tagProperties[.genre] = "House"
+            $0.tagProperties.customTags["CATEGORY"] = "Drums"
+        }
+
+        #expect(try id3(url) == ["GENRE": "House", "CATEGORY": "Drums"])
+        #expect(try info(url)["genre"] == "House")
+        #expect(try loopChunks(url) == chunks)
+
+        // Back to the loop's own value, which the file's tag must not go on hiding.
+        try await save(url) { $0.tagProperties[.genre] = "Dubstep" }
+        #expect(try TagProperties(url: url)[.genre] == "Dubstep")
+    }
+
+    /// The chunk still states it, so the row shows it again rather than differing from the file.
+    @Test func aRemovedLoopStringIsShownAgain() async throws {
+        let url = try loopCAF()
+
+        let saved = try await save(url) {
+            $0.tagProperties.remove(tag: .genre)
+            $0.tagProperties[.title] = "New title"
+        }
+
+        #expect(saved.description.tagProperties.tags[.genre] == "Dubstep")
+        #expect(try TagProperties(url: url)[.genre] == "Dubstep")
+    }
+
+    /// A copy has no loop chunk of its own to show them from.
+    @Test func aCopyCarriesALoopsStringsAsTags() throws {
+        let source = try loopCAF()
+        let wav = try copyToBin(url: TestBundleResources.shared.tabla_wav)
+        let caf = bin.appendingPathComponent("copy.caf")
+        try FileManager.default.copyItem(at: TestBundleResources.shared.tabla_caf, to: caf)
+
+        for destination in [wav, caf] {
+            try TagProperties.copyTags(from: source, to: destination)
+            let tags = try TagProperties(url: destination)
+            #expect(tags[.timeSignature] == "4/4")
+            #expect(tags[.initialKey] == "Ab Minor")
+            #expect(tags.customTags["CATEGORY"] == "Bass")
+        }
+    }
+
     // MARK: - BEXT and iXML
 
     @Test func bothEditsLandInOneDocument() async throws {

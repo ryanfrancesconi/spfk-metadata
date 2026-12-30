@@ -28,8 +28,17 @@ enum CAFChunkBuilder {
     }
 
     static func info(_ pairs: [(String, String)]) -> Chunk {
-        let strings = pairs.reduce(into: Data()) { $0 += Data($1.0.utf8) + [0] + Data($1.1.utf8) + [0] }
-        return Chunk(id: "info", payload: be(UInt32(pairs.count)) + strings)
+        Chunk(id: "info", payload: strings(pairs))
+    }
+
+    /// The Apple Loops chunk.
+    static func appleLoop(_ pairs: [(String, String)]) -> Chunk {
+        let id = Data([0x29, 0x81, 0x92, 0x73, 0xB5, 0xBF, 0x4A, 0xEF, 0xB7, 0x8D, 0x62, 0xD1, 0xEF, 0x90, 0xBB, 0x2C])
+        return Chunk(id: "uuid", payload: id + strings(pairs))
+    }
+
+    private static func strings(_ pairs: [(String, String)]) -> Data {
+        be(UInt32(pairs.count)) + pairs.reduce(into: Data()) { $0 += Data($1.0.utf8) + [0] + Data($1.1.utf8) + [0] }
     }
 
     /// `type` is a four-character code, or empty for a generic marker.

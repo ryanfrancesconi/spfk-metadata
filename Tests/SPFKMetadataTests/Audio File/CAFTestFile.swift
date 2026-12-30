@@ -53,6 +53,23 @@ enum CAFTestFile {
         try #require(file.save())
     }
 
+    /// The strings Logic Pro writes, in its order.
+    static let loop = [
+        ("subcategory", "Synthetic Bass"), ("category", "Bass"), ("key signature", "Ab"), ("time signature", "4/4"),
+        ("beat count", "8"), ("descriptors", "Single,Electric"), ("genre", "Dubstep"), ("key type", "minor"), ("theme", " "),
+    ]
+
+    /// Another `uuid` chunk, such as the beats an Apple Loop keeps beside its strings.
+    static let otherUUID = CAFChunks.Chunk(id: "uuid", payload: Data(repeating: 0x35, count: 48))
+
+    /// Makes the file an Apple Loop, its chunk behind another `uuid`.
+    static func addLoop(_ url: URL, _ strings: [(String, String)] = loop) throws {
+        try CAFChunkBuilder.rewrite(url) { chunks in
+            let data = try #require(chunks.firstIndex { $0.id == "data" })
+            chunks.insert(contentsOf: [otherUUID, CAFChunkBuilder.appleLoop(strings)], at: data)
+        }
+    }
+
     /// The row as a reader that did not know CAF stored it.
     static func staleRow(of url: URL) -> MetaAudioFileDescription {
         var row = MetaAudioFileDescription(url: url, fileType: .caf)

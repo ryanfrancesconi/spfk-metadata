@@ -18,6 +18,10 @@ public struct StoredAudioMetadata: Sendable {
     /// likewise. Empty for other formats.
     public var info = TagProperties()
 
+    /// The tags an Apple Loop's own chunk states. The file's readers show them where ``tags`` and
+    /// ``info`` hold none, but they are Apple's and not a copy to compare with either.
+    public var appleLoop = TagData()
+
     /// The BEXT chunk. Nil for a CAF, which keeps BEXT in its iXML.
     public var bext: BEXTDescription?
 
@@ -78,6 +82,7 @@ public struct StoredAudioMetadata: Sendable {
         let strings = cafFile.infoDictionary as? [String: String] ?? [:]
         info.data = TagData(cafInfo: strings)
         info.customTags = RIFFInfoFields(cafInfo: strings).fields
+        appleLoop = cafFile.loopTags
         iXML = cafFile.iXML
         xmpPacket = cafFile.xmpPacket.flatMap { $0.isEmpty ? nil : $0 }
     }

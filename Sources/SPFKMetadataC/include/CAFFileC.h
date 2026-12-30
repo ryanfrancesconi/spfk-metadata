@@ -36,8 +36,8 @@ typedef NS_ENUM(NSInteger, CAFFileRefusal) {
     CAFFileRefusalMalformedChunks,
 };
 
-/// A Core Audio Format file's `info` strings, ID3 chunk (tags, rating, artwork and XMP packet), iXML
-/// and markers through AudioToolbox, the ID3 tag itself through TagLib.
+/// A Core Audio Format file's `info` and Apple Loops strings, ID3 chunk (tags, rating, artwork and
+/// XMP packet), iXML and markers through AudioToolbox, the ID3 tag itself through TagLib.
 @interface CAFFileC : NSObject
 
 - (instancetype)init NS_UNAVAILABLE;
@@ -53,6 +53,10 @@ typedef NS_ENUM(NSInteger, CAFFileRefusal) {
 /// The ID3v2 tag's properties, keyed and joined as `TagFile.dictionary` holds them, `"RATING"`
 /// included. Written through `TagFile`, so frames without a property key are kept.
 @property(nonatomic) NSMutableDictionary *id3Properties;
+
+/// The strings of the Apple Loops chunk, those with an empty value included. Empty when the file is
+/// not a loop.
+@property(nonatomic) NSMutableDictionary *loopStrings;
 
 @property(nullable, nonatomic) NSString *iXML;
 

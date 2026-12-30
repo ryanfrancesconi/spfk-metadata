@@ -8,11 +8,15 @@
 
 #include <taglib/tbytevector.h>
 
-/// A CAF `info` chunk: a count, then null-terminated UTF-8 key and value pairs.
+/// The strings of a CAF `info` or Apple Loops chunk: a count, then null-terminated UTF-8 key and
+/// value pairs.
 namespace CAFInfoPairs {
 
 /// Every pair with a value; a repeated key's first. As many as could be read.
 NSMutableDictionary<NSString *, NSString *> *read(const TagLib::ByteVector &payload);
+
+/// As `read`, with the pairs whose value is empty.
+NSMutableDictionary<NSString *, NSString *> *readAll(const TagLib::ByteVector &payload);
 
 /// `payload` with each of `changes` set, an empty value removing its key; every other pair keeps its
 /// bytes and place. Empty when no pair is left, and nil when `payload` cannot be read whole.

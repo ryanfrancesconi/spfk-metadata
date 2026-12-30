@@ -20,7 +20,8 @@ namespace CAFChunks {
 struct Chunk {
     TagLib::ByteVector id;
     long long size;
-    /// Read only for the codes metadata is written to, and `desc`.
+    /// Read only for the codes metadata is written to, `desc`, and a `uuid` chunk that is the Apple
+    /// Loops one.
     TagLib::ByteVector payload;
 };
 
@@ -44,6 +45,8 @@ struct Table {
     std::vector<TagLib::ByteVector> payloads(const TagLib::ByteVector &id) const;
     /// The first; empty when there is none.
     TagLib::ByteVector payload(const TagLib::ByteVector &id) const;
+    /// The Apple Loops chunk after its UUID; empty when there is none.
+    TagLib::ByteVector appleLoopStrings() const;
     /// From `desc`; 0 when there is none.
     double sampleRate() const;
 };

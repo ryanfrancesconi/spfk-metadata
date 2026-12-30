@@ -35,10 +35,8 @@ NSString *string(const ByteVector &bytes) {
     return [[NSString alloc] initWithBytes:bytes.data() length:bytes.size() encoding:NSUTF8StringEncoding] ?:
         [[NSString alloc] initWithBytes:bytes.data() length:bytes.size() encoding:NSISOLatin1StringEncoding];
 }
-} // namespace
 
-namespace CAFInfoPairs {
-NSMutableDictionary<NSString *, NSString *> *read(const ByteVector &payload) {
+NSMutableDictionary<NSString *, NSString *> *dictionary(const ByteVector &payload, bool keepingEmpty) {
     Pairs pairs;
     parse(payload, pairs);
 
@@ -46,10 +44,20 @@ NSMutableDictionary<NSString *, NSString *> *read(const ByteVector &payload) {
 
     for (const auto &[key, value] : pairs) {
         NSString *name = string(key);
-        if (!value.isEmpty() && !dictionary[name]) dictionary[name] = string(value);
+        if ((keepingEmpty || !value.isEmpty()) && !dictionary[name]) dictionary[name] = string(value);
     }
 
     return dictionary;
+}
+} // namespace
+
+namespace CAFInfoPairs {
+NSMutableDictionary<NSString *, NSString *> *read(const ByteVector &payload) {
+    return dictionary(payload, false);
+}
+
+NSMutableDictionary<NSString *, NSString *> *readAll(const ByteVector &payload) {
+    return dictionary(payload, true);
 }
 
 std::optional<ByteVector> applying(NSDictionary<NSString *, NSString *> *changes, const ByteVector &payload) {

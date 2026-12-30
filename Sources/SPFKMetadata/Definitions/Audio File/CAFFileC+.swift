@@ -18,6 +18,11 @@ extension CAFFileC {
         return bext
     }
 
+    /// The Apple Loops chunk's strings as tags.
+    var loopTags: TagData {
+        TagData(appleLoop: loopStrings as? [String: String] ?? [:])
+    }
+
     /// The point markers and the regions.
     var markerCollection: AudioMarkerDescriptionCollection {
         let points = (markers as? [AudioMarker] ?? []).map(AudioMarkerDescription.init(riffMarker:))

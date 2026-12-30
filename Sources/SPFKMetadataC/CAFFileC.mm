@@ -84,6 +84,7 @@ static bool isStoredPicture(TagPictureRef *_Nullable picture, TagPictureRef *_Nu
     _path = path;
     _infoDictionary = [[NSMutableDictionary alloc] init];
     _id3Properties = [[NSMutableDictionary alloc] init];
+    _loopStrings = [[NSMutableDictionary alloc] init];
     _tagsNeedsSave = true;
     _artworkNeedsSave = true;
     _iXMLNeedsSave = true;
@@ -109,6 +110,7 @@ static bool isStoredPicture(TagPictureRef *_Nullable picture, TagPictureRef *_Nu
     const CAFChunks::Table table = CAFChunks::read(_path.fileSystemRepresentation);
 
     _infoDictionary = CAFInfoPairs::read(table.payload("info"));
+    _loopStrings = CAFInfoPairs::readAll(table.appleLoopStrings());
     _iXML = textFromPayload(table.payload("iXML"));
 
     CAFTagFile tagFile(table.payload("ID3 "));
