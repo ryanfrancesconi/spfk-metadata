@@ -83,9 +83,11 @@ static bool isStoredPicture(TagPictureRef *_Nullable picture, TagPictureRef *_Nu
 - (instancetype)initWithPath:(nonnull NSString *)path {
     self = [super init];
     _path = path;
+
     _infoDictionary = [[NSMutableDictionary alloc] init];
     _id3Properties = [[NSMutableDictionary alloc] init];
     _loopStrings = [[NSMutableDictionary alloc] init];
+
     _tagsNeedsSave = true;
     _artworkNeedsSave = true;
     _iXMLNeedsSave = true;
@@ -142,12 +144,16 @@ static bool isStoredPicture(TagPictureRef *_Nullable picture, TagPictureRef *_Nu
 
     UInt32 size = sizeof(fileType);
     AudioFileGetProperty(file, kAudioFilePropertyFileFormat, &size, &fileType);
+
     size = sizeof(format);
     const OSStatus status = AudioFileGetProperty(file, kAudioFilePropertyDataFormat, &size, &format);
+
     size = sizeof(duration);
     AudioFileGetProperty(file, kAudioFilePropertyEstimatedDuration, &size, &duration);
+
     size = sizeof(bitRate);
     AudioFileGetProperty(file, kAudioFilePropertyBitRate, &size, &bitRate);
+
     AudioFileClose(file);
 
     // The type passed to open is a hint: Core Audio opens a WAV given it.

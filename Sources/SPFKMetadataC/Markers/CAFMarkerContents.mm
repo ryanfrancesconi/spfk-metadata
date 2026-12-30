@@ -9,8 +9,10 @@ using namespace TagLib;
 using namespace CAFMarkerContents;
 
 namespace {
+
 // mType, mFramePosition, mMarkerID, mSMPTETime, mChannel
 const unsigned int markerSize = 28;
+
 // mRegionID, mFlags, mNumberMarkers
 const unsigned int regionHeaderSize = 12;
 
@@ -20,6 +22,7 @@ bool parseList(const ByteVector &payload, bool regions, List &list) {
 
     list.stored = payload;
     list.timeType = payload.mid(0, 4);
+
     const unsigned int count = payload.toUInt(4, true);
     unsigned int offset = 8;
 
@@ -71,9 +74,11 @@ Records userRecords(const std::vector<List> &lists, bool (*isUsers)(const ByteVe
 
     return records;
 }
+
 } // namespace
 
 namespace CAFMarkerContents {
+
 // Sized, since a literal of nulls is empty.
 const ByteVector genericType(4, '\0');
 
@@ -84,6 +89,7 @@ ByteVector be32(unsigned int value) { return ByteVector::fromUInt(value, true); 
 ByteVector markerType(const Record &marker) { return marker.mid(0, 4); }
 double markerFrame(const Record &marker) { return marker.toFloat64BE(4); }
 unsigned int markerID(const Record &marker) { return marker.toUInt(12, true); }
+bool isUserMarker(const Record &marker) { return markerType(marker) == genericType; }
 
 Record makeMarker(const ByteVector &type, double frame, unsigned int identifier) {
     return ByteVector(type) + ByteVector::fromFloat64BE(frame) + be32(identifier) + ByteVector(8, '\xFF') + be32(0);
@@ -96,18 +102,18 @@ Record withMarkerID(const Record &marker, unsigned int identifier) {
 // MARK: - Region records
 
 unsigned int regionID(const Record &region) { return region.toUInt(0, true); }
+unsigned int regionMarkerCount(const Record &region) { return region.toUInt(8, true); }
 
 Record regionMarker(const Record &region, unsigned int index) {
     return region.mid(regionHeaderSize + index * markerSize, markerSize);
 }
-
-unsigned int regionMarkerCount(const Record &region) { return region.toUInt(8, true); }
 
 bool isUserRegion(const Record &region) {
     if (regionMarkerCount(region) != 2) return false;
 
     const ByteVector first = markerType(regionMarker(region, 0));
     const ByteVector second = markerType(regionMarker(region, 1));
+
     return (first == "rbeg" && second == "rend") || (first == "rend" && second == "rbeg");
 }
 
@@ -115,8 +121,6 @@ double regionFrame(const Record &region, const char *type) {
     const ByteVector first = regionMarker(region, 0);
     return markerFrame(markerType(first) == type ? first : regionMarker(region, 1));
 }
-
-bool isUserMarker(const Record &marker) { return markerType(marker) == genericType; }
 
 Record makeRegion(double start, double end, unsigned int identifier) {
     return be32(identifier) + be32(0) + be32(2) + makeMarker("rbeg", start, identifier) + makeMarker("rend", end, identifier);
@@ -148,7 +152,10 @@ Record withRegionTimes(const Record &region, double start, double end) {
 
 ByteVector List::render() const {
     ByteVector data = timeType + be32(static_cast<unsigned int>(records.size()));
-    for (const Record &record : records) data.append(record);
+
+    for (const Record &record : records)
+        data.append(record);
+
     return data;
 }
 
@@ -161,11 +168,11 @@ NSString *Contents::name(unsigned int identifier) const {
                 [[NSString alloc] initWithBytes:name.text.data() length:name.text.size() encoding:NSISOLatin1StringEncoding];
         }
     }
+
     return nil;
 }
 
 Records Contents::userMarkers() const { return userRecords(marks, isUserMarker); }
-
 Records Contents::userRegions() const { return userRecords(regions, isUserRegion); }
 
 bool parse(const CAFChunks::Table &table, Contents &contents) {
@@ -205,4 +212,5 @@ ByteVector render(const std::vector<Name> &names) {
 
     return entries.append(strings);
 }
+
 } // namespace CAFMarkerContents

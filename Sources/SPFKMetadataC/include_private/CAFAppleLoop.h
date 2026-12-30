@@ -17,8 +17,10 @@ namespace CAFAppleLoop {
 
 enum class Result {
     Written,
+
     /// The strings could not have stayed in their place. They and every other chunk are as they were.
     Refused,
+
     /// Tried, and not read back as asked.
     Failed,
 };

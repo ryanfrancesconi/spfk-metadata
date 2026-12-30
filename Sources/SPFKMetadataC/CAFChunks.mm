@@ -15,6 +15,7 @@
 using namespace TagLib;
 
 namespace {
+
 const long long fileHeaderSize = 8;
 const long long chunkHeaderSize = 12;
 
@@ -139,6 +140,7 @@ bool hasRoom(const char *path, const std::vector<CAFChunks::Edit> &edits) {
     if (statfs(path, &disk) != 0 || disk.f_blocks == 0) return true;
 
     unsigned long long size = 0;
+
     for (const CAFChunks::Edit &edit : edits) {
         if (edit.replacement) size += chunkHeaderSize + edit.replacement->size();
     }
@@ -150,9 +152,11 @@ std::vector<ByteVector> sorted(std::vector<ByteVector> payloads) {
     std::sort(payloads.begin(), payloads.end());
     return payloads;
 }
+
 } // namespace
 
 namespace CAFChunks {
+
 bool Chunk::isAppleLoop() const {
     return id == "uuid" && payload.startsWith(appleLoopID());
 }
@@ -245,7 +249,8 @@ ByteVector appleLoopPayload(const ByteVector &strings) {
     return ByteVector(appleLoopID()).append(strings);
 }
 
-void append(std::vector<Edit> &edits, const Table &table, const ByteVector &id, const ByteVector &payload, unsigned long owner) {
+void append(std::vector<Edit> &edits, const Table &table, const ByteVector &id, const ByteVector &payload,
+            unsigned long owner) {
     const std::vector<ByteVector> stored = table.payloads(id);
 
     if (payload.isEmpty()) {
@@ -307,4 +312,5 @@ bool write(const char *path, const Table &before, std::vector<Edit> &edits) {
 
     return true;
 }
+
 } // namespace CAFChunks

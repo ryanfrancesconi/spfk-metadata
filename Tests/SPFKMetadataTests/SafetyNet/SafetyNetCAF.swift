@@ -8,6 +8,7 @@ import Testing
 enum SafetyNetCAFItem: Hashable, Sendable, CustomStringConvertible {
     // Owned
     case infoTitle, bextDescription, bextOriginator, markers
+
     /// Every iXML element with its value but the BEXT's, sorted.
     case iXML
 
@@ -15,13 +16,17 @@ enum SafetyNetCAFItem: Hashable, Sendable, CustomStringConvertible {
     /// Every `info` pair but the title, in order: those with no tag, with an empty value and in
     /// capitals among them.
     case otherInfo
+
     /// Each `mark` chunk's typed markers with their names, a line per chunk in file order. Logic Pro
     /// writes its tempo chunk before its sync point chunk, and Core Audio reads only the first.
     case typedMarkers
+
     /// Every region but those made of one start and one end marker.
     case otherRegions
+
     /// A whole chunk no writer of ours knows, each copy compared byte for byte.
     case chunk(String)
+
     /// The place of every chunk no writer of ours writes, `data` included. Logic Pro imports a MIDI
     /// loop as audio once its chunks change order.
     case chunkOrder

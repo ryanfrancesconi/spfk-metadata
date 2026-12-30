@@ -8,6 +8,7 @@
 using namespace TagLib;
 
 namespace {
+
 using Pairs = std::vector<std::pair<ByteVector, ByteVector>>;
 
 /// False when the pairs do not fill the payload exactly; `pairs` then holds those before the fault.
@@ -49,9 +50,11 @@ NSMutableDictionary<NSString *, NSString *> *dictionary(const ByteVector &payloa
 
     return dictionary;
 }
+
 } // namespace
 
 namespace CAFInfoPairs {
+
 NSMutableDictionary<NSString *, NSString *> *read(const ByteVector &payload) {
     return dictionary(payload, false);
 }
@@ -112,4 +115,5 @@ std::optional<ByteVector> applying(NSDictionary<NSString *, NSString *> *changes
 
     return count > 0 ? ByteVector::fromUInt(count, true).append(body) : ByteVector();
 }
+
 } // namespace CAFInfoPairs

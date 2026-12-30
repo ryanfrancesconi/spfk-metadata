@@ -12,15 +12,20 @@ NS_ASSUME_NONNULL_BEGIN
 /// What a failed `-[CAFFileC save]` could not write.
 typedef NS_OPTIONS(NSUInteger, CAFFileComponents) {
     CAFFileComponentsNone = 0,
+
     /// The file was refused or could not be opened: nothing was written, and `refusal` says why.
     CAFFileComponentsContainer = 1 << 0,
+
     /// The rating included.
     CAFFileComponentsTags = 1 << 1,
+
     CAFFileComponentsArtwork = 1 << 2,
     CAFFileComponentsXMP = 1 << 3,
     CAFFileComponentsIXML = 1 << 4,
+
     /// The regions included.
     CAFFileComponentsMarkers = 1 << 5,
+
     /// The Apple Loops strings.
     CAFFileComponentsLoop = 1 << 6,
 };
@@ -28,11 +33,14 @@ typedef NS_OPTIONS(NSUInteger, CAFFileComponents) {
 /// Why `-[CAFFileC save]` left the file as it was.
 typedef NS_ENUM(NSInteger, CAFFileRefusal) {
     CAFFileRefusalNone = 0,
+
     /// Not a CAF, or not readable or writable.
     CAFFileRefusalNotOpened,
+
     /// The recording was never finished: its audio runs to the end of the file, so anything added
     /// would become audio.
     CAFFileRefusalUnfinishedRecording,
+
     /// The chunks do not end where the file does, as in a truncated file or one whose writer padded
     /// a chunk: anything added could not be found again.
     CAFFileRefusalMalformedChunks,

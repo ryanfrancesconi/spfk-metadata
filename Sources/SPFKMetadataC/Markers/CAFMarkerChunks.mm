@@ -13,6 +13,7 @@ using namespace TagLib;
 using namespace CAFMarkerContents;
 
 namespace {
+
 NSString *defaultName(NSUInteger index) { return [NSString stringWithFormat:@"Marker %lu", (unsigned long)index + 1]; }
 
 NSArray *markers(const Contents &contents, double sampleRate) {
@@ -82,8 +83,10 @@ double framePosition(NSTimeInterval time, double sampleRate) {
 /// Hands out IDs no kept record or name uses, and collects the names given to them.
 struct Identifiers {
     std::set<unsigned int> used;
+
     /// The replaced records' IDs, given only to one that asks for its own.
     std::set<unsigned int> replaced;
+
     std::vector<Name> names;
 
     /// `preferred` when it is free, otherwise the lowest unused ID from 1.
@@ -98,6 +101,7 @@ struct Identifiers {
 
         used.insert(identifier);
         if (name.length > 0) names.push_back({ identifier, ByteVector(name.UTF8String) });
+
         return identifier;
     }
 };
@@ -118,7 +122,8 @@ Records buildMarkers(NSArray<AudioMarker *> *markers, const Records &stored, dou
     return records;
 }
 
-Records buildRegions(NSArray<ChapterMarker *> *regions, Records stored, const Contents &contents, double sampleRate, Identifiers &identifiers) {
+Records buildRegions(NSArray<ChapterMarker *> *regions, Records stored, const Contents &contents, double sampleRate,
+                     Identifiers &identifiers) {
     Records records;
 
     for (ChapterMarker *region in regions) {
@@ -206,9 +211,11 @@ ByteVector replacingNames(const std::vector<Name> &stored, const std::set<unsign
     result.insert(result.end(), names.begin(), names.end());
     return CAFMarkerContents::render(result);
 }
+
 } // namespace
 
 namespace CAFMarkerChunks {
+
 NSArray *readMarkers(const CAFChunks::Table &table) {
     const double sampleRate = table.sampleRate();
     Contents contents;
@@ -231,7 +238,8 @@ NSArray *readRegions(const CAFChunks::Table &table) {
     return result.count > 0 ? result : nil;
 }
 
-bool appendEdits(std::vector<CAFChunks::Edit> &edits, const CAFChunks::Table &table, NSArray *newMarkers, NSArray *newRegions, unsigned long owner) {
+bool appendEdits(std::vector<CAFChunks::Edit> &edits, const CAFChunks::Table &table, NSArray *newMarkers, NSArray *newRegions,
+                 unsigned long owner) {
     const double sampleRate = table.sampleRate();
     Contents contents;
 
@@ -271,7 +279,8 @@ bool appendEdits(std::vector<CAFChunks::Edit> &edits, const CAFChunks::Table &ta
         }
     }
 
-    for (const unsigned int identifier : identifiers.used) replaced.erase(identifier);
+    for (const unsigned int identifier : identifiers.used)
+        replaced.erase(identifier);
 
     // Regions first: a region has no ID of its own to ask for, only its stored one.
     const Records regionRecords = regionsChange
@@ -294,4 +303,5 @@ bool appendEdits(std::vector<CAFChunks::Edit> &edits, const CAFChunks::Table &ta
 
     return true;
 }
+
 } // namespace CAFMarkerChunks

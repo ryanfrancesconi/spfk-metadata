@@ -10,6 +10,7 @@
 using namespace TagLib;
 
 namespace {
+
 const long long chunkHeaderSize = 12;
 
 /// Where Core Audio puts each chunk of a file as chunks are freed and written.
@@ -18,6 +19,7 @@ public:
     struct Item {
         ByteVector id;
         long long size;
+
         /// In the table; -1 for `free` and for a chunk added since.
         int chunk;
     };
@@ -125,11 +127,13 @@ std::vector<int> movableChunks(const CAFChunks::Table &table, int loop) {
     }
 
     std::stable_sort(chunks.begin(), chunks.end(), [&](int a, int b) { return std::abs(a - loop) < std::abs(b - loop); });
+
     return chunks;
 }
 
 struct Plan {
     std::vector<int> moved;
+
     /// Once the copies are in the file and the originals still are.
     Layout copied;
 };
@@ -140,12 +144,15 @@ std::optional<Plan> planInPlace(const CAFChunks::Table &table, int loop, long lo
 
     for (size_t count = 0; count <= movable.size(); count++) {
         Plan plan = { { movable.begin(), movable.begin() + count }, Layout(table) };
+
         for (const int chunk : plan.moved)
             plan.copied.add(table.chunks[chunk].id, table.chunks[chunk].size);
 
         Layout result = plan.copied;
+
         for (const int chunk : plan.moved)
             result.remove(chunk);
+
         result.replace(loop, size);
 
         if (result.order(plan.moved) == Layout(table).order(plan.moved)) return plan;
@@ -179,6 +186,7 @@ void removeCopies(const char *path, const CAFChunks::Table &table, const Plan &p
 /// out as planned.
 bool writeCopies(const char *path, const CAFChunks::Table &table, const Plan &plan) {
     std::vector<CAFChunks::Edit> copies;
+
     for (const int chunk : plan.moved)
         copies.push_back({ table.chunks[chunk].id, std::nullopt, table.chunks[chunk].payload });
 
@@ -189,15 +197,18 @@ bool writeCopies(const char *path, const CAFChunks::Table &table, const Plan &pl
     removeCopies(path, table, plan);
     return false;
 }
+
 } // namespace
 
 namespace CAFAppleLoop {
+
 Result write(const char *path, const CAFChunks::Table &table, const ByteVector &strings) {
     const auto it = std::find_if(table.chunks.begin(), table.chunks.end(), [](const CAFChunks::Chunk &chunk) { return chunk.isAppleLoop(); });
     if (it == table.chunks.end()) return Result::Refused;
 
     const int loop = static_cast<int>(it - table.chunks.begin());
     const ByteVector payload = CAFChunks::appleLoopPayload(strings);
+
     std::vector<CAFChunks::Edit> edits;
     CAFChunks::Table before = table;
     std::optional<Plan> plan;
@@ -228,4 +239,5 @@ Result write(const char *path, const CAFChunks::Table &table, const ByteVector &
 
     return edits.back().written ? Result::Written : Result::Failed;
 }
+
 } // namespace CAFAppleLoop
