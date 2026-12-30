@@ -8,19 +8,20 @@ Reads and writes the metadata stored inside media files: tags and rating, embedd
 markers and chapters, and BEXT and iXML chunks. It is built on
 [TagLib](https://github.com/taglib/taglib), through
 [spfk-taglib](https://github.com/ryanfrancesconi/spfk-taglib), and Core Audio, and supports MP3,
-WAV, AIFF, FLAC, Ogg, Opus, MP4, M4A, Matroska and WebM.
+WAV, AIFF, CAF, FLAC, Ogg, Opus, MP4, M4A, Matroska and WebM.
 
 ![SPFKMetadata-logo-03-256](https://github.com/user-attachments/assets/1ad2a41c-5f4f-458f-9488-b916d355506e)
 
 ## Features
 
-- Tags under one key vocabulary across ID3, MP4, Xiph, APE, ASF, RIFF INFO and Matroska
+- Tags under one key vocabulary across ID3, MP4, Xiph, APE, ASF, RIFF INFO, CAF `info` and Matroska
 - Ratings of 1 to 5 stars, written in each container's own convention
 - Front cover artwork, read and written without changing the file's other pictures
 - Markers and chapters
-- BEXT and iXML in WAV chunks and FLAC APPLICATION blocks
+- BEXT and iXML in WAV chunks and FLAC APPLICATION blocks, and in a CAF's iXML chunk
 - A stored XMP packet, kept, replaced or removed as bytes
-- `StoredAudioMetadata` reads each container apart, a WAV's ID3 tag and INFO list separately
+- `StoredAudioMetadata` reads each container apart, a WAV's ID3 tag and INFO list separately,
+  and a CAF's ID3 tag and `info` strings
 - `MetaAudioFileDescription` parses all of the above into one `Codable` value and saves only the
   parts marked as changed
 
@@ -37,6 +38,28 @@ var description = try await MetaAudioFileDescription(parsing: url)
 description.tagProperties[.title] = "New Title"
 try description.save(dirtyFlags: [.tags])
 ```
+
+## CAF
+
+Apple's specification defines a place for only some of what a CAF can be given, and TagLib does not
+read the format, so this package reads and writes the chunks itself:
+
+- `info` holds each tag Apple defines a key for.
+- `ID3 ` holds the whole tag as ID3v2.4: every tag again, custom tags, the rating, the front cover
+  and the XMP packet. The specification allows an application its own chunk but does not define this
+  one, so storing it is this package's own convention. Core Audio does not interpret it, and do not
+  expect other software to: the only other `ID3 ` chunks we have found in CAFs are Amadeus Pro's.
+- `iXML` holds the iXML document, and BEXT as that document's `<BEXT>` element. There is no `bext`
+  chunk, since the specification reserves lowercase chunk names for Apple.
+- `mark`, `regn` and `strg` hold the markers, one with a duration as a region. Markers another
+  application typed for its own use are kept and not listed.
+
+Where `info` and `ID3 ` disagree, ID3 wins. An Apple Loop's own strings, such as its key and time
+signature, are read where the file has no tag of its own, and are never written.
+
+A save writes only the metadata chunks, in place, without moving the audio. It refuses a file it
+could damage, leaving it as it was: an unfinished recording, or one whose chunks are malformed.
+Software that writes a new file from a CAF, Core Audio included, can leave these chunks out.
 
 ## Concurrency
 
