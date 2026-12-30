@@ -16,7 +16,7 @@ extension MetaAudioFileDescription {
         }
 
         /// Nil when the file has no artwork.
-        var artwork: @Sendable (URL) throws -> TagPictureRef? = { try TagPictureRef.reading(url: $0) }
+        var artwork: @Sendable (URL) throws -> TagPictureRef? = { try TagPictureRef.readingWithTagLib(url: $0) }
 
         /// A FLAC's BEXT and iXML blocks; false when the file can't be read.
         var flacChunks: @Sendable (FlacFileC) -> Bool = { $0.load() }

@@ -24,6 +24,11 @@ extension TagPictureRef {
             return cafFile.tagPicture?.pictureRef
         }
 
+        return try readingWithTagLib(url: url)
+    }
+
+    /// ``reading(url:)`` for a file known not to be a CAF, without the open that finds its type.
+    static func readingWithTagLib(url: URL) throws -> TagPictureRef? {
         var result = TagPictureReadResult.found
         let pictureRef = TagPicture.readPath(url.path, result: &result)
 
