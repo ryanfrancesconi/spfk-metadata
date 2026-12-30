@@ -159,40 +159,75 @@ final class CAFFileTests: BinTestCase {
         #expect(try Set(CAFChunks(contentsOf: url).chunks.map(\.id)) == ["desc", "free", "data"])
     }
 
-    /// The bundled file has 4,016 free bytes ahead of its audio; this goes after it.
-    /// Longer and shorter than the stored strings, so the chunk is written at another size each time.
-    @Test(arguments: ["House", "A genre far longer than the one the loop was made with, past any free space"])
-    func editedLoopStringsChangeNothingElse(genre: String) throws {
+    /// How an edited Apple Loops chunk compares with the space it has: its own, and `free` beside it.
+    enum LoopSpace: CaseIterable {
+        case sameSize, smaller, intoFreeAhead, intoFreeBehind, exactlyFillsFree
+        case larger, tooLittleSmaller, freeTooSmall, closerFitElsewhere
+
+        var isWritten: Bool {
+            switch self {
+            case .sameSize, .smaller, .intoFreeAhead, .intoFreeBehind, .exactlyFillsFree: true
+            case .larger, .tooLittleSmaller, .freeTooSmall, .closerFitElsewhere: false
+            }
+        }
+
+        /// The change in size, and the free bytes ahead of and behind the chunk.
+        var layout: (growth: Int, ahead: Int?, behind: Int?) {
+            switch self {
+            case .sameSize: (0, nil, nil)
+            case .smaller: (-13, nil, nil)
+            case .intoFreeAhead: (20, 21, nil)
+            case .intoFreeBehind: (20, nil, 21)
+            case .exactlyFillsFree: (20, nil, 8)
+            case .larger: (20, nil, nil)
+            case .tooLittleSmaller: (-12, nil, nil)
+            case .freeTooSmall: (20, nil, 20)
+            case .closerFitElsewhere: (20, nil, 6000)
+            }
+        }
+    }
+
+    /// Core Audio writes a chunk of another size into the free space it fits closest, and this file has
+    /// some ahead of the loop and behind it. Logic Pro imports a MIDI loop whose strings moved as audio.
+    @Test(arguments: LoopSpace.allCases)
+    func editedLoopStringsKeepTheirPlaceOrStayAsTheyWere(_ space: LoopSpace) throws {
+        func free(_ size: Int?) -> [CAFChunks.Chunk] { size.map { [CAFChunks.Chunk(id: "free", payload: Data(count: $0))] } ?? [] }
+
+        let genre = "Dubstep, twenty-seven bytes"
+        let strings = CAFTestFile.loop.map { ($0.0, $0.0 == "genre" ? genre : $0.1) }
+        let midi = CAFChunks.Chunk(id: "midi", payload: Data(repeating: 0x4D, count: 200))
+        let (growth, ahead, behind) = space.layout
+
         let url = try copy { chunks in
             let data = try #require(chunks.firstIndex { $0.id == "data" })
-            chunks.insert(contentsOf: [CAFTestFile.otherUUID, CAFChunkBuilder.appleLoop(CAFTestFile.loop)], at: data)
+            let loop = [CAFTestFile.otherUUID] + free(ahead) + [Builder.appleLoop(strings)] + free(behind) + [midi]
+            chunks.insert(contentsOf: loop + free(4000), at: data)
+            chunks += [CAFChunks.Chunk(id: "ovvw", payload: Data(repeating: 0x4F, count: 300))] + free(4000)
         }
         let before = try CAFChunks(contentsOf: url).chunks
 
         let stored = try load(url)
         var tags = TagProperties()
         tags.load(cafFile: stored)
-        tags[.genre] = genre
-        tags[.initialKey] = "C# Major"
+        let edited = String(genre.prefix(genre.count + min(growth, 0) - 1)) + String(repeating: "x", count: max(growth, 0) + 1)
+        tags[.genre] = edited
         tags[.title] = "Not a loop string"
 
         let file = CAFFileC.componentWriter(path: url.path)
         file.setLoopChanges(tags, storedIn: stored)
         // A key the chunk lacks is not added.
         file.loopStrings["collection"] = "Added"
-        let saved = file.save()
-        #expect(saved)
+        // Written in the same save, wherever it fits.
+        file.iXMLNeedsSave = true
+        file.iXML = "<BWFXML/>"
+        #expect(file.save() == space.isWritten)
+        #expect(file.failedComponents == (space.isWritten ? [] : .loop))
 
-        let edits = ["genre": genre, "key signature": "C#", "key type": "major"]
-        let after = try CAFChunks(contentsOf: url).chunks
-        let expected = CAFChunkBuilder.appleLoop(CAFTestFile.loop.map { ($0.0, edits[$0.0] ?? $0.1) })
-        #expect(after.filter { $0.payload == expected.payload }.count == 1)
-
-        let others = { (chunks: [CAFChunks.Chunk]) in
-            chunks.filter { $0.id != "free" && $0.payload != expected.payload && $0 != CAFChunkBuilder.appleLoop(CAFTestFile.loop) }
-                .sorted { ($0.id, $0.payload.count) < ($1.id, $1.payload.count) }
-        }
-        #expect(others(after) == others(before))
+        let written = Builder.appleLoop(strings.map { ($0.0, $0.0 == "genre" ? edited : $0.1) })
+        let expected = before.filter { $0.id != "free" }.map { space.isWritten && $0 == Builder.appleLoop(strings) ? written : $0 }
+        let after = try CAFChunks(contentsOf: url)
+        #expect(after.chunks.filter { !["free", "iXML"].contains($0.id) } == expected)
+        #expect(after.first("iXML") != nil)
     }
 
     @Test func infoLargerThanTheFreeSpaceKeepsTheAudio() throws {

@@ -21,6 +21,8 @@ typedef NS_OPTIONS(NSUInteger, CAFFileComponents) {
     CAFFileComponentsIXML = 1 << 4,
     /// The regions included.
     CAFFileComponentsMarkers = 1 << 5,
+    /// The Apple Loops strings.
+    CAFFileComponentsLoop = 1 << 6,
 };
 
 /// Why `-[CAFFileC save]` left the file as it was.
@@ -79,7 +81,7 @@ typedef NS_ENUM(NSInteger, CAFFileRefusal) {
 @property(nonatomic) bool tagsNeedsSave;
 
 /// Default false. With true, `save` sets each of `loopStrings` the Apple Loops chunk has a key for,
-/// adding and removing none. A failure counts as the tags'.
+/// adding and removing none. Fails, leaving the chunk as it is, when it could not stay in its place.
 @property(nonatomic) bool loopNeedsSave;
 
 /// Default true. With true, a nil `tagPicture` removes the artwork.

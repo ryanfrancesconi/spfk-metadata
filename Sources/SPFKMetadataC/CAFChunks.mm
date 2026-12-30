@@ -105,17 +105,24 @@ bool apply(AudioFileID file, const CAFChunks::Edit &edit) {
     return status == noErr;
 }
 
-/// Each chunk outside `ids`, `data` included, and each within them whose payload is not read, as its
-/// code and size. Core Audio reorders chunks and reuses `free`, so neither is part of it.
+/// In file order, each chunk outside `ids`, `data` included, and each within them whose payload is not
+/// read, as its code and size. Core Audio reuses `free`, so it is no part of it. The Apple Loops chunk
+/// has a place even when `ids` covers it, stated without its size, which an edit changes.
 std::vector<std::pair<ByteVector, long long>> otherChunks(const CAFChunks::Table &table, const std::vector<ByteVector> &ids) {
     std::vector<std::pair<ByteVector, long long>> others;
 
     for (const CAFChunks::Chunk &chunk : table.chunks) {
+        if (chunk.id == "free") continue;
+
         const bool compared = contains(ids, chunk.id) && chunk.payload.size() == chunk.size;
-        if (chunk.id != "free" && !compared) others.emplace_back(chunk.id, chunk.size);
+
+        if (!compared) {
+            others.emplace_back(chunk.id, chunk.size);
+        } else if (chunk.isAppleLoop()) {
+            others.emplace_back(chunk.id, -1);
+        }
     }
 
-    std::sort(others.begin(), others.end());
     return others;
 }
 
@@ -126,6 +133,10 @@ std::vector<ByteVector> sorted(std::vector<ByteVector> payloads) {
 } // namespace
 
 namespace CAFChunks {
+bool Chunk::isAppleLoop() const {
+    return id == "uuid" && payload.startsWith(appleLoopID());
+}
+
 std::vector<ByteVector> Table::payloads(const ByteVector &id) const {
     std::vector<ByteVector> payloads;
 
@@ -143,10 +154,40 @@ ByteVector Table::payload(const ByteVector &id) const {
 
 ByteVector Table::appleLoopStrings() const {
     for (const Chunk &chunk : chunks) {
-        if (chunk.id == "uuid" && chunk.payload.startsWith(appleLoopID())) return chunk.payload.mid(appleLoopID().size());
+        if (chunk.isAppleLoop()) return chunk.payload.mid(appleLoopID().size());
     }
 
     return ByteVector();
+}
+
+bool Table::keepsAppleLoopPlace(long long size) const {
+    const auto loop = std::find_if(chunks.begin(), chunks.end(), [](const Chunk &chunk) { return chunk.isAppleLoop(); });
+    if (loop == chunks.end()) return false;
+    if (size == loop->size) return true;
+
+    // Core Audio frees the chunk, merges free chunks that touch, and takes the smallest space that
+    // `size` fills exactly or leaves a `free` chunk of a byte or more in; the first of equals.
+    long long smallest = 0;
+    bool isLoopSpace = false;
+
+    for (auto chunk = chunks.begin(); chunk != chunks.end();) {
+        long long space = -chunkHeaderSize;
+        bool holdsLoop = false;
+
+        for (; chunk != chunks.end() && (chunk == loop || chunk->id == "free"); ++chunk) {
+            space += chunkHeaderSize + chunk->size;
+            holdsLoop = holdsLoop || chunk == loop;
+        }
+
+        if ((space == size || space > size + chunkHeaderSize) && (smallest == 0 || space < smallest)) {
+            smallest = space;
+            isLoopSpace = holdsLoop;
+        }
+
+        if (chunk != chunks.end()) ++chunk;
+    }
+
+    return isLoopSpace;
 }
 
 double Table::sampleRate() const {

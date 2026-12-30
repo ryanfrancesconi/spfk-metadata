@@ -53,7 +53,8 @@ extension MetaAudioFileDescription {
         }
 
         if writable.contains(.tags), !failed.contains(.tags) {
-            tagProperties.data.fillMissing(fromAppleLoop: file.loopNeedsSave ? file.loopTags : stored.loopTags)
+            let wroteLoop = file.loopNeedsSave && !file.failedComponents.contains(.loop)
+            tagProperties.data.fillMissing(fromAppleLoop: wroteLoop ? file.loopTags : stored.loopTags)
         }
 
         if writable.contains(.artwork), !failed.contains(.artwork), pictureRefToWrite == nil {

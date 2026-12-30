@@ -183,6 +183,9 @@ static bool isStoredPicture(TagPictureRef *_Nullable picture, TagPictureRef *_Nu
 
     std::vector<CAFChunks::Edit> edits;
 
+    // First, before another chunk takes the free space beside it.
+    if (_loopNeedsSave) [self appendLoopEditTo:edits from:table];
+
     if (_iXMLNeedsSave && ![_iXML ?: @"" isEqualToString:textFromPayload(table.payload("iXML")) ?: @""]) {
         CAFChunks::append(edits, table, "iXML", _iXML.length > 0 ? ByteVector(_iXML.UTF8String) : ByteVector(), CAFFileComponentsIXML);
     }
@@ -192,16 +195,6 @@ static bool isStoredPicture(TagPictureRef *_Nullable picture, TagPictureRef *_Nu
             CAFChunks::append(edits, table, "info", *info, CAFFileComponentsTags);
         } else {
             _failedComponents |= CAFFileComponentsTags;
-        }
-    }
-
-    if (_loopNeedsSave) {
-        const ByteVector stored = table.appleLoopStrings();
-
-        if (const auto strings = CAFInfoPairs::replacing(_loopStrings, stored); !strings) {
-            _failedComponents |= CAFFileComponentsTags;
-        } else if (*strings != stored) {
-            edits.push_back({ "uuid", CAFChunks::appleLoopPayload(stored), CAFChunks::appleLoopPayload(*strings), CAFFileComponentsTags });
         }
     }
 
@@ -222,6 +215,22 @@ static bool isStoredPicture(TagPictureRef *_Nullable picture, TagPictureRef *_Nu
     }
 
     return _failedComponents == CAFFileComponentsNone;
+}
+
+- (void)appendLoopEditTo:(std::vector<CAFChunks::Edit> &)edits from:(const CAFChunks::Table &)table {
+    const ByteVector stored = table.appleLoopStrings();
+    const auto strings = CAFInfoPairs::replacing(_loopStrings, stored);
+
+    if (strings && *strings == stored) return;
+
+    const ByteVector payload = strings ? CAFChunks::appleLoopPayload(*strings) : ByteVector();
+
+    if (!strings || !table.keepsAppleLoopPlace(payload.size())) {
+        _failedComponents |= CAFFileComponentsLoop;
+        return;
+    }
+
+    edits.push_back({ "uuid", CAFChunks::appleLoopPayload(stored), payload, CAFFileComponentsLoop });
 }
 
 /// The `ID3 ` chunk with whichever of the tags, artwork and packet need saving and differ from the

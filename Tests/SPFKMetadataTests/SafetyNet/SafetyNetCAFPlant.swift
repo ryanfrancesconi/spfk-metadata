@@ -3,14 +3,14 @@
 import Foundation
 import SPFKTesting
 
-/// What other applications put in a CAF, laid out as Logic Pro lays out an Apple Loop: every chunk
-/// ahead of `data` and no free space, so whatever grows has to move.
+/// What other applications put in a CAF, laid out as Logic Pro lays out an Apple Loop: its overview
+/// after `data`, every other chunk ahead of it, and no free space, so whatever grows has to move.
 enum SafetyNetCAFPlant {
     enum PlantError: Error {
         case missingChunk(String, URL)
     }
 
-    static let chunkIDs = ["uuid", "midi", "ResU"]
+    static let chunkIDs = ["uuid", "midi", "ResU", "ovvw"]
 
     /// An Apple Loops chunk and one of unknown kind.
     static let chunks: [CAFChunks.Chunk] = [
@@ -70,6 +70,7 @@ enum SafetyNetCAFPlant {
                 Builder.regions([region]),
                 Builder.names(names + [(80, "110.0"), (81, "120.0"), (90, "Loop"), (95, "Setup Region")]),
                 audio,
+                CAFChunks.Chunk(id: "ovvw", payload: Data([UInt8](repeating: 0xF3, count: 264))),
             ]
         }
     }

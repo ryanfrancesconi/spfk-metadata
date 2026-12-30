@@ -23,6 +23,8 @@ struct Chunk {
     /// Read only for the codes metadata is written to, `desc`, and a `uuid` chunk that is the Apple
     /// Loops one.
     TagLib::ByteVector payload;
+
+    bool isAppleLoop() const;
 };
 
 enum class State {
@@ -47,6 +49,10 @@ struct Table {
     TagLib::ByteVector payload(const TagLib::ByteVector &id) const;
     /// The Apple Loops chunk after its UUID; empty when there is none.
     TagLib::ByteVector appleLoopStrings() const;
+    /// Whether Core Audio writes an Apple Loops payload of `size` bytes where the chunk is now. It
+    /// moves one that does not fit to other free space, and Logic Pro imports a MIDI loop whose
+    /// strings moved behind its `midi` chunk as audio.
+    bool keepsAppleLoopPlace(long long size) const;
     /// From `desc`; 0 when there is none.
     double sampleRate() const;
 };

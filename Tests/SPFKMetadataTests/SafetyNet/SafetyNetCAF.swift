@@ -22,6 +22,9 @@ enum SafetyNetCAFItem: Hashable, Sendable, CustomStringConvertible {
     case otherRegions
     /// A whole chunk no writer of ours knows, each copy compared byte for byte.
     case chunk(String)
+    /// The place of every chunk no writer of ours writes, `data` included. Logic Pro imports a MIDI
+    /// loop as audio once its chunks change order.
+    case chunkOrder
 
     var description: String {
         switch self {
@@ -34,6 +37,7 @@ enum SafetyNetCAFItem: Hashable, Sendable, CustomStringConvertible {
         case .typedMarkers: "typed markers"
         case .otherRegions: "other regions"
         case let .chunk(id): "chunk \(id)"
+        case .chunkOrder: "order of other chunks"
         }
     }
 
@@ -53,7 +57,7 @@ enum SafetyNetCAFItem: Hashable, Sendable, CustomStringConvertible {
     /// Other applications' ID3 frames and CAF chunks, planted by ``SafetyNetCAFPlant``.
     static let foreignItems: [SafetyNetForeignItem] =
         (SafetyNetID3Item.foreignFrames + [.majorVersion]).map { SafetyNetForeignItem(item: .id3($0)) }
-            + ([.otherInfo, .typedMarkers, .otherRegions] + SafetyNetCAFPlant.chunkIDs.map(SafetyNetCAFItem.chunk))
+            + ([.otherInfo, .typedMarkers, .otherRegions, .chunkOrder] + SafetyNetCAFPlant.chunkIDs.map(SafetyNetCAFItem.chunk))
             .map { SafetyNetForeignItem(item: .caf($0)) }
 }
 
@@ -99,6 +103,10 @@ extension SafetyNetCAFItem {
         case let .chunk(id):
             let payloads = caf.payloads(id)
             return payloads.isEmpty ? nil : .text(payloads.map { SafetyNetValue.bytes($0).description }.sorted())
+
+        case .chunkOrder:
+            let written = ["free", "info", "ID3 ", "iXML", "mark", "strg", "regn"]
+            return text(caf.chunks.filter { !written.contains($0.id) }.map { "\($0.id) of \($0.payload.count) bytes" })
         }
     }
 
