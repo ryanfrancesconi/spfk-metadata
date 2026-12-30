@@ -114,15 +114,13 @@ extension SafetyNetCAFItem {
 
     /// A line per element without children, its path and text, read by Foundation's parser.
     private static func iXMLLines(_ payload: Data?) throws -> [String] {
-        guard let payload, let root = try XMLDocument(data: payload).rootElement() else { return [] }
+        guard let payload else { return [] }
 
-        func lines(_ element: XMLElement, path: String) -> [String] {
-            let children = element.children?.compactMap { $0 as? XMLElement } ?? []
-            guard children.isEmpty else { return children.flatMap { lines($0, path: "\(path)/\($0.name ?? "")") } }
-            return ["\(path): \(element.stringValue ?? "")"]
-        }
-
-        return lines(root, path: root.name ?? "").sorted()
+        let leaves = XMLLeafLines()
+        let parser = XMLParser(data: payload)
+        parser.delegate = leaves
+        guard parser.parse() else { throw parser.parserError ?? CocoaError(.fileReadCorruptFile) }
+        return leaves.lines.sorted()
     }
 
     static func line(_ marker: CAFChunks.Marker) -> String {
@@ -161,5 +159,36 @@ extension SafetyNetCAFItem {
         default:
             return .unchanged
         }
+    }
+}
+
+/// `XMLDocument` is macOS only.
+private final class XMLLeafLines: NSObject, XMLParserDelegate {
+    private(set) var lines: [String] = []
+    private var path: [String] = []
+    private var text = ""
+    private var isLeaf = false
+
+    func parser(
+        _: XMLParser, didStartElement name: String, namespaceURI _: String?, qualifiedName _: String?,
+        attributes _: [String: String]
+    ) {
+        path.append(name)
+        text = ""
+        isLeaf = true
+    }
+
+    func parser(_: XMLParser, foundCharacters string: String) {
+        text += string
+    }
+
+    func parser(_: XMLParser, foundCDATA block: Data) {
+        text += String(decoding: block, as: UTF8.self)
+    }
+
+    func parser(_: XMLParser, didEndElement _: String, namespaceURI _: String?, qualifiedName _: String?) {
+        if isLeaf { lines.append("\(path.joined(separator: "/")): \(text)") }
+        path.removeLast()
+        isLeaf = false
     }
 }

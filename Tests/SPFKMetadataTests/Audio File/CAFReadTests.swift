@@ -242,6 +242,7 @@ final class CAFReadTests: BinTestCase {
         }
     }
 
+    #if os(macOS)
     /// The Finder tag beside the refused tags is the part that could still have been written.
     @Test func aStaleRowThatCannotBeReadWritesNothing() throws {
         let url = bin.appendingPathComponent("damaged.caf")
@@ -270,4 +271,5 @@ final class CAFReadTests: BinTestCase {
 
         #expect(row.hasStaleTagRead)
     }
+    #endif
 }
