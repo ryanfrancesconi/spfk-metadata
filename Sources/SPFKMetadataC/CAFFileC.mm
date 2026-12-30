@@ -195,6 +195,16 @@ static bool isStoredPicture(TagPictureRef *_Nullable picture, TagPictureRef *_Nu
         }
     }
 
+    if (_loopNeedsSave) {
+        const ByteVector stored = table.appleLoopStrings();
+
+        if (const auto strings = CAFInfoPairs::replacing(_loopStrings, stored); !strings) {
+            _failedComponents |= CAFFileComponentsTags;
+        } else if (*strings != stored) {
+            edits.push_back({ "uuid", CAFChunks::appleLoopPayload(stored), CAFChunks::appleLoopPayload(*strings), CAFFileComponentsTags });
+        }
+    }
+
     [self appendTagEditsTo:edits from:table];
 
     if (_markersNeedsSave && !CAFMarkerChunks::appendEdits(edits, table, _markers ?: @[], _regions ?: @[], CAFFileComponentsMarkers)) {

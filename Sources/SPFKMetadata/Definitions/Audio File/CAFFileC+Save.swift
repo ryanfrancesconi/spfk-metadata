@@ -74,6 +74,21 @@ extension CAFFileC {
         infoDictionary = NSMutableDictionary(dictionary: tags.cafInfo(of: changed).merging(fieldChanges) { $1 })
     }
 
+    /// The Apple Loops strings that the edit from the tags in `stored` to `tags` changes. Without a
+    /// loop, or a change to one of its strings, nothing.
+    func setLoopChanges(_ tags: TagProperties, storedIn stored: CAFFileC) {
+        guard let strings = stored.loopStrings as? [String: String], strings.isNotEmpty else { return }
+
+        var storedTags = TagProperties()
+        storedTags.load(cafFile: stored)
+
+        let changes = AppleLoopKey.changes(to: strings, from: storedTags.data, to: tags.data)
+        guard changes.isNotEmpty else { return }
+
+        loopNeedsSave = true
+        loopStrings = NSMutableDictionary(dictionary: strings.merging(changes) { $1 })
+    }
+
     /// A description with an end time is a region, any other a point.
     func setMarkers(_ descriptions: [AudioMarkerDescription]) {
         let isRegion = { (description: AudioMarkerDescription) in description.endTime.map { $0 > description.startTime } ?? false }

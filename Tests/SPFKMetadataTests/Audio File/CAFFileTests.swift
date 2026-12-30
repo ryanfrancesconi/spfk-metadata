@@ -4,9 +4,12 @@ import AVFoundation
 import Foundation
 import SPFKBase
 import SPFKBaseTesting
+import SPFKMetadataBase
 import SPFKMetadataC
 import SPFKTesting
 import Testing
+
+@testable import SPFKMetadata
 
 /// `CAFFileC` where ``SafetyNetCAFTests`` does not reach: files it must refuse, chunks that outgrow
 /// their space, and marker lists shared with another app.
@@ -157,6 +160,41 @@ final class CAFFileTests: BinTestCase {
     }
 
     /// The bundled file has 4,016 free bytes ahead of its audio; this goes after it.
+    /// Longer and shorter than the stored strings, so the chunk is written at another size each time.
+    @Test(arguments: ["House", "A genre far longer than the one the loop was made with, past any free space"])
+    func editedLoopStringsChangeNothingElse(genre: String) throws {
+        let url = try copy { chunks in
+            let data = try #require(chunks.firstIndex { $0.id == "data" })
+            chunks.insert(contentsOf: [CAFTestFile.otherUUID, CAFChunkBuilder.appleLoop(CAFTestFile.loop)], at: data)
+        }
+        let before = try CAFChunks(contentsOf: url).chunks
+
+        let stored = try load(url)
+        var tags = TagProperties()
+        tags.load(cafFile: stored)
+        tags[.genre] = genre
+        tags[.initialKey] = "C# Major"
+        tags[.title] = "Not a loop string"
+
+        let file = CAFFileC.componentWriter(path: url.path)
+        file.setLoopChanges(tags, storedIn: stored)
+        // A key the chunk lacks is not added.
+        file.loopStrings["collection"] = "Added"
+        let saved = file.save()
+        #expect(saved)
+
+        let edits = ["genre": genre, "key signature": "C#", "key type": "major"]
+        let after = try CAFChunks(contentsOf: url).chunks
+        let expected = CAFChunkBuilder.appleLoop(CAFTestFile.loop.map { ($0.0, edits[$0.0] ?? $0.1) })
+        #expect(after.filter { $0.payload == expected.payload }.count == 1)
+
+        let others = { (chunks: [CAFChunks.Chunk]) in
+            chunks.filter { $0.id != "free" && $0.payload != expected.payload && $0 != CAFChunkBuilder.appleLoop(CAFTestFile.loop) }
+                .sorted { ($0.id, $0.payload.count) < ($1.id, $1.payload.count) }
+        }
+        #expect(others(after) == others(before))
+    }
+
     @Test func infoLargerThanTheFreeSpaceKeepsTheAudio() throws {
         let url = try copy()
         let audio = try CAFChunks(contentsOf: url).first("data")

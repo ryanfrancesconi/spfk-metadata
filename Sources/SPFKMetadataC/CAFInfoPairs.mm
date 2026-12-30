@@ -60,6 +60,22 @@ NSMutableDictionary<NSString *, NSString *> *readAll(const ByteVector &payload) 
     return dictionary(payload, true);
 }
 
+std::optional<ByteVector> replacing(NSDictionary<NSString *, NSString *> *values, const ByteVector &payload) {
+    Pairs pairs;
+    if (!parse(payload, pairs)) return std::nullopt;
+    if (pairs.empty()) return payload;
+
+    ByteVector replaced = payload.mid(0, 4);
+
+    for (const auto &[key, stored] : pairs) {
+        NSString *value = values[string(key)];
+        const bool isStored = !value || [value isEqualToString:string(stored)];
+        replaced.append(key).append('\0').append(isStored ? stored : ByteVector(value.UTF8String)).append('\0');
+    }
+
+    return replaced;
+}
+
 std::optional<ByteVector> applying(NSDictionary<NSString *, NSString *> *changes, const ByteVector &payload) {
     Pairs pairs;
     if (!parse(payload, pairs)) return std::nullopt;

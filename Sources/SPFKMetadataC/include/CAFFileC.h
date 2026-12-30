@@ -78,6 +78,10 @@ typedef NS_ENUM(NSInteger, CAFFileRefusal) {
 /// Default true. With false, `save` leaves the `info` strings and the ID3 properties as they are.
 @property(nonatomic) bool tagsNeedsSave;
 
+/// Default false. With true, `save` sets each of `loopStrings` the Apple Loops chunk has a key for,
+/// adding and removing none. A failure counts as the tags'.
+@property(nonatomic) bool loopNeedsSave;
+
 /// Default true. With true, a nil `tagPicture` removes the artwork.
 @property(nonatomic) bool artworkNeedsSave;
 

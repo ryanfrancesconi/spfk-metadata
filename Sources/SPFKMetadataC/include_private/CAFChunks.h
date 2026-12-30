@@ -53,6 +53,9 @@ struct Table {
 
 Table read(const char *path);
 
+/// The `uuid` payload of an Apple Loops chunk holding `strings`.
+TagLib::ByteVector appleLoopPayload(const TagLib::ByteVector &strings);
+
 struct Edit {
     TagLib::ByteVector id;
     /// The payload of the chunk to change; nil adds a chunk.

@@ -105,13 +105,14 @@ bool apply(AudioFileID file, const CAFChunks::Edit &edit) {
     return status == noErr;
 }
 
-/// Each chunk outside `ids`, `data` included, as its code and size. Core Audio reorders chunks and
-/// reuses `free`, so neither is part of it.
+/// Each chunk outside `ids`, `data` included, and each within them whose payload is not read, as its
+/// code and size. Core Audio reorders chunks and reuses `free`, so neither is part of it.
 std::vector<std::pair<ByteVector, long long>> otherChunks(const CAFChunks::Table &table, const std::vector<ByteVector> &ids) {
     std::vector<std::pair<ByteVector, long long>> others;
 
     for (const CAFChunks::Chunk &chunk : table.chunks) {
-        if (chunk.id != "free" && !contains(ids, chunk.id)) others.emplace_back(chunk.id, chunk.size);
+        const bool compared = contains(ids, chunk.id) && chunk.payload.size() == chunk.size;
+        if (chunk.id != "free" && !compared) others.emplace_back(chunk.id, chunk.size);
     }
 
     std::sort(others.begin(), others.end());
@@ -203,6 +204,10 @@ Table read(const char *path) {
     if (dataChunks == 1) table.state = State::Complete;
 
     return table;
+}
+
+ByteVector appleLoopPayload(const ByteVector &strings) {
+    return ByteVector(appleLoopID()).append(strings);
 }
 
 void append(std::vector<Edit> &edits, const Table &table, const ByteVector &id, const ByteVector &payload, unsigned long owner) {
