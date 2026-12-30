@@ -44,7 +44,8 @@ try description.save(dirtyFlags: [.tags])
 Apple's specification defines a place for only some of what a CAF can be given, and TagLib does not
 read the format, so this package reads and writes the chunks itself:
 
-- `info` holds each tag Apple defines a key for.
+- `info` holds each tag Apple defines a key for. Strings under any other key are read into
+  `riffInfoFields`, as a WAV's unmapped INFO fields are, and are never copied into the ID3 tag.
 - `ID3 ` holds the whole tag as ID3v2.4: every tag again, custom tags, the rating, the front cover
   and the XMP packet. The specification allows an application its own chunk but does not define this
   one, so storing it is this package's own convention. Core Audio does not interpret it, and do not
@@ -54,14 +55,26 @@ read the format, so this package reads and writes the chunks itself:
 - `mark`, `regn` and `strg` hold the markers, one with a duration as a region. Markers another
   application typed for its own use are kept and not listed.
 
-Where `info` and `ID3 ` disagree, ID3 wins. An Apple Loop's own strings, such as its key and time
-signature, are read where the file has no tag of its own. An edit is written to them as well as to the
-file's tags, but for the time signature and beat count, which the loop's tempo follows, and but for a
-loop holding MIDI whose strings could not stay in their place: Logic Pro would import it as audio.
+Where `info` and `ID3 ` disagree, ID3 wins.
 
 A save writes only the metadata chunks, in place, without moving the audio. It refuses a file it
-could damage, leaving it as it was: an unfinished recording, or one whose chunks are malformed.
+could damage, leaving it as it was: an unfinished recording, one whose chunks are malformed, or one
+on a disk without room for the new chunks.
 Software that writes a new file from a CAF, Core Audio included, can leave these chunks out.
+
+### Apple Loops
+
+Logic Pro and GarageBand keep a loop's genre, key, time signature, category, subcategory, descriptors
+and beat count in a chunk of their own. Each is read where the file has no tag of its own, and an
+edit is written both there and to the file's tags, with two exceptions:
+
+- The time signature and beat count in the chunk are never changed, since the loop's tempo follows
+  them.
+- In a loop holding MIDI the chunk is written only where it can keep its place in the file. Logic Pro
+  imports the loop as audio when it moves.
+
+The file's own tags take the edit in either case, and `save(dirtyFlags:)` returns
+`MetadataSaveNote.appleLoopNotUpdated` so the caller can say that Logic Pro still shows the old value.
 
 ## Concurrency
 
