@@ -6,6 +6,7 @@
 #import <taglib/tbytevectorstream.h>
 #import <taglib/tpropertymap.h>
 
+#import "CAFAppleLoop.h"
 #import "CAFChunks.h"
 #import "CAFFileC.h"
 #import "CAFInfoPairs.h"
@@ -167,7 +168,7 @@ static bool isStoredPicture(TagPictureRef *_Nullable picture, TagPictureRef *_Nu
 - (bool)save {
     _failedComponents = CAFFileComponentsNone;
 
-    const CAFChunks::Table table = CAFChunks::read(_path.fileSystemRepresentation);
+    CAFChunks::Table table = CAFChunks::read(_path.fileSystemRepresentation);
 
     switch (table.state) {
     case CAFChunks::State::Complete: _refusal = CAFFileRefusalNone; break;
@@ -181,10 +182,19 @@ static bool isStoredPicture(TagPictureRef *_Nullable picture, TagPictureRef *_Nu
         return false;
     }
 
-    std::vector<CAFChunks::Edit> edits;
+    // First, before another chunk takes the free space beside it, and on its own, so that what
+    // becomes of it leaves the rest of the save as asked.
+    if (_loopNeedsSave && [self writeLoopTo:table]) {
+        table = CAFChunks::read(_path.fileSystemRepresentation);
 
-    // First, before another chunk takes the free space beside it.
-    if (_loopNeedsSave) [self appendLoopEditTo:edits from:table];
+        if (table.state != CAFChunks::State::Complete) {
+            _refusal = CAFFileRefusalMalformedChunks;
+            _failedComponents = CAFFileComponentsContainer;
+            return false;
+        }
+    }
+
+    std::vector<CAFChunks::Edit> edits;
 
     if (_iXMLNeedsSave && ![_iXML ?: @"" isEqualToString:textFromPayload(table.payload("iXML")) ?: @""]) {
         CAFChunks::append(edits, table, "iXML", _iXML.length > 0 ? ByteVector(_iXML.UTF8String) : ByteVector(), CAFFileComponentsIXML);
@@ -217,20 +227,26 @@ static bool isStoredPicture(TagPictureRef *_Nullable picture, TagPictureRef *_Nu
     return _failedComponents == CAFFileComponentsNone;
 }
 
-- (void)appendLoopEditTo:(std::vector<CAFChunks::Edit> &)edits from:(const CAFChunks::Table &)table {
+/// Whether the file may have changed, so that `table` no longer describes it.
+- (bool)writeLoopTo:(const CAFChunks::Table &)table {
     const ByteVector stored = table.appleLoopStrings();
     const auto strings = CAFInfoPairs::replacing(_loopStrings, stored);
 
-    if (strings && *strings == stored) return;
+    if (strings && *strings == stored) return false;
 
-    const ByteVector payload = strings ? CAFChunks::appleLoopPayload(*strings) : ByteVector();
-
-    if (!strings || !table.keepsAppleLoopPlace(payload.size())) {
+    if (!strings) {
         _failedComponents |= CAFFileComponentsLoop;
-        return;
+        return false;
     }
 
-    edits.push_back({ "uuid", CAFChunks::appleLoopPayload(stored), payload, CAFFileComponentsLoop });
+    switch (CAFAppleLoop::write(_path.fileSystemRepresentation, table, *strings)) {
+    case CAFAppleLoop::Result::Written: break;
+    case CAFAppleLoop::Result::Refused: _failedComponents |= CAFFileComponentsLoop; break;
+    // With the tags, so that the save is not taken for a complete one.
+    case CAFAppleLoop::Result::Failed: _failedComponents |= CAFFileComponentsLoop | CAFFileComponentsTags; break;
+    }
+
+    return true;
 }
 
 /// The `ID3 ` chunk with whichever of the tags, artwork and packet need saving and differ from the

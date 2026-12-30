@@ -6,15 +6,15 @@ import SPFKMetadataBase
 internal import SPFKMetadataC
 
 extension MetaAudioFileDescription {
-    /// Each component of `writable` that differs from the file's. Returns those that failed; throws
-    /// when nothing could be saved.
+    /// Each component of `writable` that differs from the file's. Returns those that failed, and what
+    /// to tell of a save that did not; throws when nothing could be saved.
     ///
     /// BEXT and iXML are one chunk, so either one writes it from both, and the description then
     /// holds what the chunk does. It then also holds each tag the file still states in its Apple
-    /// Loops chunk, which a removal does not reach.
+    /// Loops chunk, where a removal did not reach it.
     mutating func saveCAF(
         _ writable: Set<MetadataComponent>, storedXMPPacket: StoredXMPPacketWrite
-    ) throws -> Set<MetadataComponent> {
+    ) throws -> (failed: Set<MetadataComponent>, notes: Set<MetadataSaveNote>) {
         let stored = CAFFileC(path: url.path)
         guard stored.loadTags() else { throw MetadataError.saveFailed(url) }
 
@@ -52,16 +52,19 @@ extension MetaAudioFileDescription {
             bextDescription = file.bextDescription(sampleRate: bextDescription?.sampleRate ?? stored.audioPropertiesC?.sampleRate)
         }
 
+        var notes: Set<MetadataSaveNote> = []
+
         if writable.contains(.tags), !failed.contains(.tags) {
-            let wroteLoop = file.loopNeedsSave && !file.failedComponents.contains(.loop)
-            tagProperties.data.fillMissing(fromAppleLoop: wroteLoop ? file.loopTags : stored.loopTags)
+            let loop = file.savedLoop(over: stored)
+            if loop.lacksEdit(to: tagProperties, storedIn: stored) { notes.insert(.appleLoopNotUpdated) }
+            tagProperties.data.fillMissing(fromAppleLoop: loop.loopTags)
         }
 
         if writable.contains(.artwork), !failed.contains(.artwork), pictureRefToWrite == nil {
             artwork.cgImage = nil
         }
 
-        return failed
+        return (failed, notes)
     }
 
     /// The iXML text with the BEXT merged in, where either differs from the file's. The components

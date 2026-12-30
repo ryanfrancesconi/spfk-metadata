@@ -73,17 +73,21 @@ UInt32 chunkCount(AudioFileID file, UInt32 code) {
     return AudioFileCountUserData(file, code, &count) == noErr ? count : 0;
 }
 
+bool holds(AudioFileID file, UInt32 code, UInt32 index, const ByteVector &payload) {
+    UInt32 size = 0;
+    if (AudioFileGetUserDataSize(file, code, index, &size) != noErr || size != payload.size()) return false;
+
+    ByteVector stored(size, '\0');
+    return AudioFileGetUserData(file, code, index, &size, stored.data()) == noErr && stored == payload;
+}
+
 /// The index of the `code` chunk holding `payload`, looked up for each edit because an earlier one
 /// can reorder the chunks. -1 when there is none.
 SInt64 indexOfChunk(AudioFileID file, UInt32 code, const ByteVector &payload) {
     const UInt32 count = chunkCount(file, code);
 
     for (UInt32 i = 0; i < count; i++) {
-        UInt32 size = 0;
-        if (AudioFileGetUserDataSize(file, code, i, &size) != noErr || size != payload.size()) continue;
-
-        ByteVector stored(size, '\0');
-        if (AudioFileGetUserData(file, code, i, &size, stored.data()) == noErr && stored == payload) return i;
+        if (holds(file, code, i, payload)) return i;
     }
 
     return -1;
@@ -94,8 +98,8 @@ bool apply(AudioFileID file, const CAFChunks::Edit &edit) {
     SInt64 index = chunkCount(file, code);
 
     if (edit.stored) {
-        index = indexOfChunk(file, code, *edit.stored);
-        if (index < 0) return false;
+        index = edit.index ? SInt64(*edit.index) : indexOfChunk(file, code, *edit.stored);
+        if (index < 0 || !holds(file, code, static_cast<UInt32>(index), *edit.stored)) return false;
     }
 
     const OSStatus status = edit.replacement
@@ -109,7 +113,8 @@ bool apply(AudioFileID file, const CAFChunks::Edit &edit) {
 
 /// In file order, each chunk outside `ids`, `data` included, and each within them whose payload is not
 /// read, as its code and size. Core Audio reuses `free`, so it is no part of it. The Apple Loops chunk
-/// has a place even when `ids` covers it, stated without its size, which an edit changes.
+/// has a place in a file holding MIDI even when `ids` covers it, stated without its size, which an edit
+/// changes.
 std::vector<std::pair<ByteVector, long long>> otherChunks(const CAFChunks::Table &table, const std::vector<ByteVector> &ids) {
     std::vector<std::pair<ByteVector, long long>> others;
 
@@ -120,7 +125,7 @@ std::vector<std::pair<ByteVector, long long>> otherChunks(const CAFChunks::Table
 
         if (!compared) {
             others.emplace_back(chunk.id, chunk.size);
-        } else if (chunk.isAppleLoop()) {
+        } else if (chunk.isAppleLoop() && table.holdsMIDI()) {
             others.emplace_back(chunk.id, -1);
         }
     }
@@ -175,34 +180,8 @@ ByteVector Table::appleLoopStrings() const {
     return ByteVector();
 }
 
-bool Table::keepsAppleLoopPlace(long long size) const {
-    const auto loop = std::find_if(chunks.begin(), chunks.end(), [](const Chunk &chunk) { return chunk.isAppleLoop(); });
-    if (loop == chunks.end()) return false;
-    if (size == loop->size) return true;
-
-    // Core Audio frees the chunk, merges free chunks that touch, and takes the smallest space that
-    // `size` fills exactly or leaves a `free` chunk of a byte or more in; the first of equals.
-    long long smallest = 0;
-    bool isLoopSpace = false;
-
-    for (auto chunk = chunks.begin(); chunk != chunks.end();) {
-        long long space = -chunkHeaderSize;
-        bool holdsLoop = false;
-
-        for (; chunk != chunks.end() && (chunk == loop || chunk->id == "free"); ++chunk) {
-            space += chunkHeaderSize + chunk->size;
-            holdsLoop = holdsLoop || chunk == loop;
-        }
-
-        if ((space == size || space > size + chunkHeaderSize) && (smallest == 0 || space < smallest)) {
-            smallest = space;
-            isLoopSpace = holdsLoop;
-        }
-
-        if (chunk != chunks.end()) ++chunk;
-    }
-
-    return isLoopSpace;
+bool Table::holdsMIDI() const {
+    return std::any_of(chunks.begin(), chunks.end(), [](const Chunk &chunk) { return chunk.id == "midi"; });
 }
 
 double Table::sampleRate() const {
@@ -276,6 +255,12 @@ void append(std::vector<Edit> &edits, const Table &table, const ByteVector &id, 
         edits.push_back({ id, std::nullopt, payload, owner });
     } else if (stored.front() != payload) {
         edits.push_back({ id, stored.front(), payload, owner });
+
+        // A second copy, as a save cut short while making room for a loop's strings leaves, would be
+        // read in place of the new one wherever that landed behind it.
+        for (size_t i = 1; i < stored.size(); i++) {
+            if (stored[i] == stored.front()) edits.push_back({ id, stored[i], std::nullopt, owner });
+        }
     }
 }
 

@@ -7,6 +7,13 @@ import SPFKFileSystem
 import SPFKMetadataBase
 import SPFKUtils
 
+/// What the user should hear of a save that wrote everything asked.
+public enum MetadataSaveNote: Hashable, Sendable {
+    /// An Apple Loop's own strings, which Logic Pro shows, still state a value the edit changed. The
+    /// file's tags hold the new one.
+    case appleLoopNotUpdated
+}
+
 extension MetaAudioFileDescription {
     /// Writes what `dirtyFlags` names, then the Finder tags and modification date. `.xmp` is
     /// written elsewhere; `storedXMPPacket` replaces or removes the packet a WAV, MP3 or CAF stores,
@@ -19,10 +26,13 @@ extension MetaAudioFileDescription {
     ///
     /// A CAF whose row predates the CAF reader takes the file's values first (``hasStaleTagRead``);
     /// when that read fails, nothing is written.
+    ///
+    /// - Returns: what to tell the user of a save that wrote everything asked.
+    @discardableResult
     public mutating func save(
         dirtyFlags: Set<MetadataDirtyFlag> = [.tags],
         storedXMPPacket: StoredXMPPacketWrite = .keep
-    ) throws {
+    ) throws -> Set<MetadataSaveNote> {
         // First, so a locked file fails with one error rather than a partial save; TagLib
         // reports the lock only as `false`.
         try url.requireWritable()
@@ -55,7 +65,7 @@ extension MetaAudioFileDescription {
             throw MetadataError.incompleteSave(written: [], failures: unreadFailures + unstorableFailures)
         }
 
-        var failed = try writeContainer(writable, storedXMPPacket: storedXMPPacket)
+        var (failed, notes) = try writeContainer(writable, storedXMPPacket: storedXMPPacket)
 
         if writable.contains(.tags), !failed.contains(.tags) {
             riffInfoFields?.tagsToMirror = nil
@@ -73,7 +83,7 @@ extension MetaAudioFileDescription {
         let writeFailures = MetadataComponent.allCases.filter(failed.contains).map { MetadataError.writeFailed($0, url) }
         let failures = unreadFailures + writeFailures + unstorableFailures
 
-        guard failures.isNotEmpty else { return }
+        guard failures.isNotEmpty else { return notes }
 
         throw MetadataError.incompleteSave(written: writable.subtracting(failed), failures: failures)
     }
@@ -85,10 +95,11 @@ extension MetaAudioFileDescription {
         return fileType?.supportsIXML == true ? all : all.subtracting([.bext, .ixml])
     }
 
-    /// The container's part of a save: the components that failed. Throws when nothing was written.
+    /// The container's part of a save: the components that failed, and what to tell of it otherwise.
+    /// Throws when nothing was written.
     private mutating func writeContainer(
         _ writable: Set<MetadataComponent>, storedXMPPacket: StoredXMPPacketWrite
-    ) throws -> Set<MetadataComponent> {
+    ) throws -> (failed: Set<MetadataComponent>, notes: Set<MetadataSaveNote>) {
         // A container save can rewrite the whole file; a Finder tag change shouldn't pay it.
         let writesContainer = !writable.isDisjoint(with: [.tags, .bext, .ixml, .artwork, .markers])
 
@@ -99,16 +110,16 @@ extension MetaAudioFileDescription {
         guard writesContainer else {
             do {
                 try storedXMPPacket.write(to: url)
-                return []
+                return ([], [])
             } catch {
-                return [.xmp]
+                return ([.xmp], [])
             }
         }
 
         if fileType == .wav {
-            return try saveWave(writable, storedXMPPacket: storedXMPPacket)
+            return (try saveWave(writable, storedXMPPacket: storedXMPPacket), [])
         }
 
-        return try saveSession(writable, storedXMPPacket: storedXMPPacket)
+        return (try saveSession(writable, storedXMPPacket: storedXMPPacket), [])
     }
 }

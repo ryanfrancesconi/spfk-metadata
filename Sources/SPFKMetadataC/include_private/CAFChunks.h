@@ -49,10 +49,8 @@ struct Table {
     TagLib::ByteVector payload(const TagLib::ByteVector &id) const;
     /// The Apple Loops chunk after its UUID; empty when there is none.
     TagLib::ByteVector appleLoopStrings() const;
-    /// Whether Core Audio writes an Apple Loops payload of `size` bytes where the chunk is now. It
-    /// moves one that does not fit to other free space, and Logic Pro imports a MIDI loop whose
-    /// strings moved behind its `midi` chunk as audio.
-    bool keepsAppleLoopPlace(long long size) const;
+    /// Whether Logic Pro imports the file as a software instrument, if it is an Apple Loop.
+    bool holdsMIDI() const;
     /// From `desc`; 0 when there is none.
     double sampleRate() const;
 };
@@ -70,12 +68,15 @@ struct Edit {
     std::optional<TagLib::ByteVector> replacement;
     /// The caller's own; not read here.
     unsigned long owner = 0;
+    /// Which of the `id` chunks to change, in file order when its turn comes. Nil finds the first
+    /// holding `stored`.
+    std::optional<unsigned int> index = std::nullopt;
     /// Set by `write`: the chunk was read back as asked and the rest of the file is as it was.
     bool written = false;
 };
 
-/// The edit that leaves the file's first `id` chunk holding `payload`, or with an empty one the
-/// edits that remove every `id` chunk. Nothing when the file already holds that.
+/// The edits that leave the file's first `id` chunk holding `payload` and no other copy of what it
+/// held, or with an empty one remove every `id` chunk. Nothing when the file already holds that.
 void append(std::vector<Edit> &edits, const Table &table, const TagLib::ByteVector &id, const TagLib::ByteVector &payload, unsigned long owner);
 
 /// Makes `edits` to the file `before` was read from, which must be `Complete`, then reads it back.

@@ -38,10 +38,13 @@ extension CAFFileC {
     /// when any text does. The rating alone changes only its own frame. Nothing when nothing differs.
     ///
     /// A tag only the Apple Loops chunk holds is written once an edit changes it, never copied as it
-    /// is: the chunk stays its one source, so what Logic Pro later writes there shows.
+    /// is: the chunk stays its one source, so what Logic Pro later writes there shows. The chunk takes
+    /// the edit too, where it can (``setLoopChanges(_:storedIn:)``).
     ///
     /// With nil `infoFields`, every `info` key no tag maps is left as the file has it.
     func setTagChanges(_ tags: TagProperties, infoFields: RIFFInfoFields?, storedIn stored: CAFFileC) {
+        setLoopChanges(tags, storedIn: stored)
+
         var storedTags = TagProperties()
         let storedFields = storedTags.loadOwnTags(cafFile: stored)
         let shownTags = tags
@@ -87,6 +90,21 @@ extension CAFFileC {
 
         loopNeedsSave = true
         loopStrings = NSMutableDictionary(dictionary: strings.merging(changes) { $1 })
+    }
+
+    /// The Apple Loops strings once saved: those written, or `stored`'s where none were.
+    func savedLoop(over stored: CAFFileC) -> CAFFileC {
+        loopNeedsSave && !failedComponents.contains(.loop) ? self : stored
+    }
+
+    /// Whether these Apple Loops strings, the file's once saved, miss part of an edit from the tags in
+    /// `stored` to `tags`.
+    func lacksEdit(to tags: TagProperties, storedIn stored: CAFFileC) -> Bool {
+        guard let strings = loopStrings as? [String: String], strings.isNotEmpty else { return false }
+
+        var storedTags = TagProperties()
+        storedTags.load(cafFile: stored)
+        return AppleLoopKey.lacksEdit(in: strings, from: storedTags.data, to: tags.data)
     }
 
     /// A description with an end time is a region, any other a point.

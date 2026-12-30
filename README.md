@@ -55,7 +55,9 @@ read the format, so this package reads and writes the chunks itself:
   application typed for its own use are kept and not listed.
 
 Where `info` and `ID3 ` disagree, ID3 wins. An Apple Loop's own strings, such as its key and time
-signature, are read where the file has no tag of its own, and are never written.
+signature, are read where the file has no tag of its own. An edit is written to them as well as to the
+file's tags, but for the time signature and beat count, which the loop's tempo follows, and but for a
+loop holding MIDI whose strings could not stay in their place: Logic Pro would import it as audio.
 
 A save writes only the metadata chunks, in place, without moving the audio. It refuses a file it
 could damage, leaving it as it was: an unfinished recording, or one whose chunks are malformed.

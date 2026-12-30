@@ -81,7 +81,9 @@ typedef NS_ENUM(NSInteger, CAFFileRefusal) {
 @property(nonatomic) bool tagsNeedsSave;
 
 /// Default false. With true, `save` sets each of `loopStrings` the Apple Loops chunk has a key for,
-/// adding and removing none. Fails, leaving the chunk as it is, when it could not stay in its place.
+/// adding and removing none. In a file with a `midi` chunk, fails and leaves the strings as they are
+/// when they could not stay in their place, the `info`, `ID3 ` and `iXML` chunks beside them moved
+/// away or not.
 @property(nonatomic) bool loopNeedsSave;
 
 /// Default true. With true, a nil `tagPicture` removes the artwork.

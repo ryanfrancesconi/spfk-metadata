@@ -36,11 +36,11 @@ final class CAFSaveTests: BinTestCase {
     @discardableResult
     private func save(
         _ url: URL, _ components: Set<MetadataComponent> = [.tags, .rating, .bext, .ixml], _ edit: (inout MetaAudioFileDescription) throws -> Void
-    ) async throws -> (failed: Set<MetadataComponent>, description: MetaAudioFileDescription) {
+    ) async throws -> (failed: Set<MetadataComponent>, notes: Set<MetadataSaveNote>, description: MetaAudioFileDescription) {
         var description = try await MetaAudioFileDescription(parsing: url)
         try edit(&description)
-        let failed = try description.saveCAF(components, storedXMPPacket: .keep)
-        return (failed, description)
+        let result = try description.saveCAF(components, storedXMPPacket: .keep)
+        return (result.failed, result.notes, description)
     }
 
     // MARK: - Tags
@@ -154,26 +154,24 @@ final class CAFSaveTests: BinTestCase {
         #expect(saved.description.tagProperties.tags[.genre] == "Dubstep")
     }
 
-    @Test func anEditedLoopStringBecomesTheFilesOwnTag() async throws {
+    /// What Logic then shows, and the file's own tags for everything else.
+    @Test func anEditedLoopStringReachesTheLoopAndTheFilesOwnTags() async throws {
         let url = try loopCAF()
-        let chunks = try loopChunks(url)
 
-        try await save(url) {
+        let saved = try await save(url) {
             $0.tagProperties[.genre] = "House"
             $0.tagProperties.customTags["CATEGORY"] = "Drums"
         }
 
+        #expect(saved.failed.isEmpty)
+        #expect(saved.notes.isEmpty)
         #expect(try id3(url) == ["GENRE": "House", "CATEGORY": "Drums"])
         #expect(try info(url)["genre"] == "House")
-        #expect(try loopChunks(url) == chunks)
-
-        // Back to the loop's own value, which the file's tag must not go on hiding.
-        try await save(url) { $0.tagProperties[.genre] = "Dubstep" }
-        #expect(try TagProperties(url: url)[.genre] == "Dubstep")
+        #expect(try loopChunks(url).contains(Self.loopChunk(["genre": "House", "category": "Drums"]).payload))
+        #expect(try await MetaAudioFileDescription(parsing: url).tagProperties.data == saved.description.tagProperties.data)
     }
 
-    /// The chunk still states it, so the row shows it again rather than differing from the file.
-    @Test func aRemovedLoopStringIsShownAgain() async throws {
+    @Test func aRemovedLoopStringIsEmptied() async throws {
         let url = try loopCAF()
 
         let saved = try await save(url) {
@@ -181,8 +179,147 @@ final class CAFSaveTests: BinTestCase {
             $0.tagProperties[.title] = "New title"
         }
 
-        #expect(saved.description.tagProperties.tags[.genre] == "Dubstep")
-        #expect(try TagProperties(url: url)[.genre] == "Dubstep")
+        #expect(saved.notes.isEmpty)
+        #expect(saved.description.tagProperties.tags[.genre] == nil)
+        #expect(try TagProperties(url: url)[.genre] == nil)
+        #expect(try loopChunks(url).contains(Self.loopChunk(["genre": ""]).payload))
+    }
+
+    /// The loop's tempo follows it, so it is the file's own tag alone, and the user is told.
+    @Test func anEditedTimeSignatureLeavesTheLoop() async throws {
+        let url = try loopCAF()
+        let chunks = try loopChunks(url)
+
+        let saved = try await save(url) { $0.tagProperties[.timeSignature] = "3/4" }
+
+        #expect(saved.notes == [.appleLoopNotUpdated])
+        #expect(try loopChunks(url) == chunks)
+        #expect(try TagProperties(url: url)[.timeSignature] == "3/4")
+    }
+
+    /// The strings of `CAFTestFile.loop` with `edits` made.
+    private static func loopChunk(_ edits: [String: String] = [:]) -> CAFChunks.Chunk {
+        CAFChunkBuilder.appleLoop(CAFTestFile.loop.map { ($0.0, edits[$0.0] ?? $0.1) })
+    }
+
+    private static let midi = CAFChunks.Chunk(id: "midi", payload: Data(repeating: 0x4D, count: 200))
+    private static let overview = CAFChunks.Chunk(id: "ovvw", payload: Data(repeating: 0x4F, count: 300))
+
+    /// A tagged loop holding MIDI: `beside`, then the loop's strings, then its `midi` and overview.
+    private func midiLoopCAF(beside: Set<String>, midi: Bool = true) throws -> URL {
+        let url = try taggedCAF("midi.caf")
+
+        try CAFChunkBuilder.rewrite(url) { chunks in
+            chunks.removeAll { $0.id == "free" }
+            let moved = chunks.filter { beside.contains($0.id) }
+            chunks.removeAll { beside.contains($0.id) }
+            chunks += [CAFTestFile.otherUUID] + moved + [Self.loopChunk()] + (midi ? [Self.midi] : []) + [Self.overview]
+        }
+
+        return url
+    }
+
+    /// Every part of a save that also edits a loop string to a longer one.
+    private func saveEverything(_ url: URL) async throws -> (failed: Set<MetadataComponent>, notes: Set<MetadataSaveNote>, description: MetaAudioFileDescription) {
+        try await save(url, Set(MetadataComponent.allCases)) {
+            $0.tagProperties[.genre] = "Drum and Bass"
+            $0.tagProperties[.title] = "New title"
+            $0.tagProperties[.rating] = "5"
+            $0.iXMLMetadata = SafetyNetSetup.iXML
+            $0.markerCollection = AudioMarkerDescriptionCollection(markerDescriptions: [AudioMarkerDescription(name: "New", startTime: 0.1)])
+        }
+    }
+
+    private func expectEverythingSaved(_ url: URL, _ description: MetaAudioFileDescription) async throws {
+        let reread = try await MetaAudioFileDescription(parsing: url)
+        #expect(reread.tagProperties.data == description.tagProperties.data)
+        #expect(reread.tagProperties[.genre] == "Drum and Bass")
+        #expect(reread.tagProperties[.rating] == "5")
+        #expect(reread.tagProperties[.artist] == "Info artist")
+        #expect(reread.riffInfoFields?.fields == ["Mood": "Dark"])
+        #expect(reread.iXMLMetadata == description.iXMLMetadata)
+        #expect(reread.bextDescription == CAFTestFile.bext)
+        #expect(reread.markerCollection.markerDescriptions.map(\.name) == ["New"])
+        #expect(reread.artwork.pictureRef != nil)
+        #expect(StoredXMPPacketWrite.storedPacket(in: url) == SafetyNetSetup.packet)
+    }
+
+    /// Logic Pro imports a MIDI loop whose strings moved as audio, so room is made for them.
+    @Test(arguments: [["info"], ["ID3 "], ["iXML"], ["info", "ID3 ", "iXML"]] as [Set<String>])
+    func aMIDILoopsStringsGrowIntoTheRoomOfOurChunks(beside: Set<String>) async throws {
+        let url = try midiLoopCAF(beside: beside)
+        let others = try CAFChunks(contentsOf: url).chunks.filter { ["desc", "data", "uuid", "midi", "ovvw"].contains($0.id) }
+
+        let saved = try await saveEverything(url)
+        #expect(saved.failed.isEmpty)
+        #expect(saved.notes.isEmpty)
+
+        let chunks = try CAFChunks(contentsOf: url).chunks
+        let written = Self.loopChunk(["genre": "Drum and Bass"])
+        #expect(chunks.filter { ["desc", "data", "uuid", "midi", "ovvw"].contains($0.id) } == others.map { $0 == Self.loopChunk() ? written : $0 })
+        for id in ["info", "ID3 ", "iXML"] { #expect(chunks.count { $0.id == id } == 1) }
+        try await expectEverythingSaved(url, saved.description)
+    }
+
+    /// Each chunk moved keeps its bytes when nothing else is saved, one of the same content included.
+    @Test func roomIsMadeWithoutChangingAChunk() throws {
+        let url = try midiLoopCAF(beside: ["info", "ID3 ", "iXML"])
+        let ours = { try CAFChunks(contentsOf: url).chunks.filter { ["info", "ID3 ", "iXML"].contains($0.id) }.sorted { $0.id < $1.id } }
+        let before = try ours()
+
+        let file = CAFFileC.componentWriter(path: url.path)
+        file.loopNeedsSave = true
+        file.loopStrings["genre"] = String(repeating: "Longer than any one of the chunks. ", count: 50)
+        #expect(file.save())
+        #expect(try ours() == before)
+    }
+
+    /// A save cut short while making room leaves a chunk and its copy. The next one leaves the new alone,
+    /// which grew past the other and would be read after it.
+    @Test func aCopyLeftByAnInterruptedSaveIsRemoved() async throws {
+        let url = try midiLoopCAF(beside: ["info"])
+        try CAFChunkBuilder.rewrite(url) { chunks in
+            chunks.append(try #require(chunks.first { $0.id == "info" }))
+        }
+
+        let comment = String(repeating: "Longer than before. ", count: 20)
+        try await save(url) { $0.tagProperties[.comment] = comment }
+
+        #expect(try CAFChunks(contentsOf: url).payloads("info").count == 1)
+        #expect(try info(url)["comments"] == comment)
+        #expect(try info(url)["artist"] == "Info artist")
+    }
+
+    /// The loop's strings stay as they were, and everything else the save was asked for is written.
+    @Test func aLoopEditWithNoRoomIsSavedAsTheFilesOwnTag() async throws {
+        let url = try midiLoopCAF(beside: [])
+        let foreign = { try CAFChunks(contentsOf: url).chunks.filter { ["desc", "data", "uuid", "midi", "ovvw"].contains($0.id) } }
+        let before = try foreign()
+
+        let saved = try await saveEverything(url)
+        #expect(saved.failed.isEmpty)
+        #expect(saved.notes == [.appleLoopNotUpdated])
+        #expect(try foreign() == before)
+        try await expectEverythingSaved(url, saved.description)
+
+        // Said once, not by each later save.
+        let later = try await save(url) { $0.tagProperties[.title] = "Another title" }
+        #expect(later.notes.isEmpty)
+        #expect(try TagProperties(url: url)[.genre] == "Drum and Bass")
+    }
+
+    /// Without MIDI the strings may move, and nothing else does.
+    @Test func anAudioLoopsStringsMoveWhereTheyFit() async throws {
+        let url = try midiLoopCAF(beside: [], midi: false)
+        let foreign = { try CAFChunks(contentsOf: url).chunks.filter { ["desc", "data", "ovvw"].contains($0.id) || $0 == CAFTestFile.otherUUID } }
+        let before = try foreign()
+
+        let saved = try await saveEverything(url)
+        #expect(saved.failed.isEmpty)
+        #expect(saved.notes.isEmpty)
+        #expect(try foreign() == before)
+        #expect(try loopChunks(url).contains(Self.loopChunk(["genre": "Drum and Bass"]).payload))
+        try await expectEverythingSaved(url, saved.description)
     }
 
     /// A copy has no loop chunk of its own to show them from.
