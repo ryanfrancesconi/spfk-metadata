@@ -1,6 +1,5 @@
 // Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-metadata
 
-import AEXML
 import Foundation
 import SPFKAudioBase
 import SPFKBase
@@ -39,7 +38,7 @@ final class ProductionChunkOwnershipTests: BinTestCase {
     static let comment = "<!-- Written by another recorder -->\n"
 
     /// As another recorder writes it: a comment, a CDATA section and a trailing line break, none of
-    /// which survive a parse and re-serialization.
+    /// which `formerIXML` holds.
     static let iXML = """
     <?xml version="1.0" encoding="UTF-8"?>
     <BWFXML>
@@ -49,6 +48,10 @@ final class ProductionChunkOwnershipTests: BinTestCase {
     <USER><![CDATA[Scene 12 <take 3>]]></USER>
     </BWFXML>\r\n
     """
+
+    /// `iXML` as a library row held it then, captured from the XML library that wrote it.
+    static let formerIXML = "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"no\"?>\n<BWFXML>\n\t<IXML_VERSION>1.61</IXML_VERSION>\n"
+        + "\t<PROJECT>Ownership Project</PROJECT>\n\t<USER>Scene 12 &lt;take 3&gt;</USER>\n</BWFXML>"
 
     /// The safety net's version 2 `bext` with a pattern in the reserved bytes and NUL padding after
     /// the coding history.
@@ -188,9 +191,7 @@ final class ProductionChunkOwnershipTests: BinTestCase {
         case .normalizedIXMLTitleSave:
             // As a library row persisted before the parse kept iXML as stored holds it.
             var description = try await MetaAudioFileDescription(parsing: url)
-            var options = AEXMLOptions()
-            options.parserSettings.shouldTrimWhitespace = false
-            description.iXMLMetadata = try AEXMLDocument(xml: Self.iXML, options: options).xml
+            description.iXMLMetadata = Self.formerIXML
             description.tagProperties[.title] = Self.editedTitle
             try description.save(dirtyFlags: [.tags])
 
