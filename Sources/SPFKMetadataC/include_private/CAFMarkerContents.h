@@ -31,7 +31,7 @@ Record regionMarker(const Record &region, unsigned int index);
 /// Whose markers are one `rbeg` and one `rend`, in either order.
 bool isUserRegion(const Record &region);
 /// The frame of the user region's `rbeg` or `rend` marker.
-double regionFrame(const Record &region, const char *type);
+double regionFrame(const Record &region, const char *_Nonnull type);
 Record makeRegion(double start, double end, unsigned int identifier);
 /// The ID replaced in the header and in each marker that shares it.
 Record withRegionID(const Record &region, unsigned int identifier);
