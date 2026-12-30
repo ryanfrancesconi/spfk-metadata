@@ -1,12 +1,12 @@
 // Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-metadata
 
-import AEXML
 import Foundation
 import SPFKAudioBase
 import SPFKBase
 import SPFKBaseTesting
 import SPFKMetadataBase
 import SPFKTesting
+import SPFKXML
 import Testing
 
 @testable import SPFKMetadata
@@ -18,12 +18,8 @@ class IXMLReadFidelityTests: BinTestCase {
     private static let note = "  a\nb  "
     private static let chunk = "<BWFXML><PROJECT>p</PROJECT><NOTE>\(note)</NOTE></BWFXML>"
 
-    /// Parses without AEXML's default trimming, so the assertion sees the text as stored.
     private func noteText(in xml: String?) throws -> String? {
-        var options = AEXMLOptions()
-        options.parserSettings.shouldTrimWhitespace = false
-        let doc = try AEXMLDocument(xml: try #require(xml), options: options)
-        return doc.root["NOTE"].value
+        try MarkupDocument(xml: #require(xml)).root.first("NOTE")?.text
     }
 
     private func rawChunk(at url: URL) -> String? {

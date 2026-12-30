@@ -28,7 +28,7 @@ let package = Package(
         .package(url: "https://github.com/ryanfrancesconi/spfk-testing", from: "1.1.0"),
         .package(url: "https://github.com/ryanfrancesconi/spfk-utils", from: "1.6.1"),
         .package(url: "https://github.com/ryanfrancesconi/spfk-video", from: "2.0.0"),
-        .package(url: "https://github.com/tadija/AEXML", from: "4.6.0"),
+        .package(url: "https://github.com/ryanfrancesconi/spfk-xml", from: "1.0.0"),
         .package(url: "https://github.com/apple/swift-numerics", from: "1.1.1"),
     ],
     targets: [
@@ -43,7 +43,6 @@ let package = Package(
                 .product(name: "SPFKMetadataBase", package: "spfk-metadata-base"),
                 .product(name: "SPFKUtils", package: "spfk-utils"),
                 .product(name: "SPFKVideo", package: "spfk-video"),
-                .product(name: "AEXML", package: "AEXML"),
             ]
         ),
         .target(
@@ -77,6 +76,7 @@ let package = Package(
                 .product(name: "SPFKTesting", package: "spfk-testing"),
                 .product(name: "SPFKBaseTesting", package: "spfk-base"),
                 .product(name: "SPFKVideo", package: "spfk-video"),
+                .product(name: "SPFKXML", package: "spfk-xml"),
                 .product(name: "Numerics", package: "swift-numerics"),
             ],
         ),
