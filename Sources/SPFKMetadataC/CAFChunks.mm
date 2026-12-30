@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <map>
 #include <memory>
+#include <sys/mount.h>
+#include <sys/param.h>
 
 #import <AudioToolbox/AudioToolbox.h>
 #import <Foundation/Foundation.h>
@@ -124,6 +126,19 @@ std::vector<std::pair<ByteVector, long long>> otherChunks(const CAFChunks::Table
     }
 
     return others;
+}
+
+/// Whether the disk can hold every chunk `edits` writes, were each to go at the end of the file.
+bool hasRoom(const char *path, const std::vector<CAFChunks::Edit> &edits) {
+    struct statfs disk;
+    if (statfs(path, &disk) != 0 || disk.f_blocks == 0) return true;
+
+    unsigned long long size = 0;
+    for (const CAFChunks::Edit &edit : edits) {
+        if (edit.replacement) size += chunkHeaderSize + edit.replacement->size();
+    }
+
+    return size <= disk.f_bavail * disk.f_bsize;
 }
 
 std::vector<ByteVector> sorted(std::vector<ByteVector> payloads) {
@@ -265,6 +280,11 @@ void append(std::vector<Edit> &edits, const Table &table, const ByteVector &id, 
 }
 
 bool write(const char *path, const Table &before, std::vector<Edit> &edits) {
+    if (!hasRoom(path, edits)) {
+        NSLog(@"CAFChunks: No room on the disk to write %s", path);
+        return false;
+    }
+
     const SInt64 packets = packetCount(path);
     AudioFileID file = openAudioFile(path, kAudioFileReadWritePermission);
 

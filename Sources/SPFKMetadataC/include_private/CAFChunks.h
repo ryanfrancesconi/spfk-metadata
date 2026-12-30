@@ -79,8 +79,9 @@ struct Edit {
 void append(std::vector<Edit> &edits, const Table &table, const TagLib::ByteVector &id, const TagLib::ByteVector &payload, unsigned long owner);
 
 /// Makes `edits` to the file `before` was read from, which must be `Complete`, then reads it back.
-/// `noErr` proves nothing here: Core Audio reports it for chunks no reader finds again. False when
-/// the file could not be opened for writing, which leaves it untouched.
+/// `noErr` proves nothing here: Core Audio reports it for chunks no reader finds again, and for one
+/// the disk had no room for, the chunk it replaces gone. False when the file could not be opened for
+/// writing or the disk is that full, which leaves it untouched.
 bool write(const char *path, const Table &before, std::vector<Edit> &edits);
 
 } // namespace CAFChunks
