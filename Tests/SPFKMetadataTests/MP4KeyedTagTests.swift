@@ -74,7 +74,42 @@ struct MP4KeyedTagTests {
         #expect(copied[.title] == "Copied")
         #expect(copied[.rating] == "5")
         #expect(copied[.bpm] == "87")
-        try Self.expectStillKeyed(destination)
+
+        let values = try Self.values(in: destination)
+        #expect(values["title"] == "Copied")
+        #expect(values["session_id"] == nil)
+    }
+
+    /// Stored under the names ffmpeg reads, in the key it already wrote where there is one.
+    @Test func replayGainIsStoredUnderPlainNames() throws {
+        let url = try Self.keyedFile([("title", "Keyed title"), ("replaygain_track_gain", "-6.00 dB")])
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        var tags = try TagProperties(url: url)
+        #expect(tags[.replayGainTrackGain] == "-6.00 dB")
+        tags[.replayGainTrackGain] = "-12.00 dB"
+        tags[.replayGainTrackPeak] = "0.500000"
+        try tags.save(to: url)
+
+        #expect(try Self.values(in: url) == [
+            "title": "Keyed title",
+            "replaygain_track_gain": "-12.00 dB",
+            "REPLAYGAIN_TRACK_PEAK": "0.500000",
+        ])
+    }
+
+    /// ffmpeg's `rating` is the content advisory, whose values would pass for stars.
+    @Test func advisoryIsNeitherReadNorWrittenAsStars() throws {
+        let url = try Self.keyedFile([("title", "Keyed title"), ("rating", "4")])
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        var tags = try TagProperties(url: url)
+        #expect(tags[.rating] == nil)
+        tags[.rating] = "3"
+        try tags.save(to: url)
+
+        #expect(try TagProperties(url: url)[.rating] == "3")
+        #expect(try Self.values(in: url) == ["title": "Keyed title", "rating": "4", "rate": "60"])
     }
 
     // MARK: - File
@@ -82,17 +117,29 @@ struct MP4KeyedTagTests {
     private static let foreignValue = "case-17"
 
     private static func expectStillKeyed(_ url: URL) throws {
-        let meta = try #require(try MP4Atoms(contentsOf: url).box(["moov", "udta", "meta"]))
-        #expect(meta.children.contains { $0.type == "keys" })
-        #expect(try Data(contentsOf: url).range(of: Data(foreignValue.utf8)) != nil)
+        #expect(try values(in: url)["session_id"] == foreignValue)
     }
 
-    /// `tabla.m4a` with its iTunes atoms replaced by a keyed title and a private key.
-    private static func keyedFile() throws -> URL {
+    /// The text stored under each key that has a value, by the key's own spelling.
+    private static func values(in url: URL) throws -> [String: String] {
+        let atoms = try MP4Atoms(contentsOf: url)
+        let table = Data(try #require(atoms.box(["moov", "udta", "meta", "keys"])).payload.dropFirst(8))
+        let keys = try MP4Atoms(table).boxes("mdta").map { String(decoding: $0.payload, as: UTF8.self) }
+
+        return try atoms.items().reduce(into: [:]) { values, item in
+            let index = item.key.unicodeScalars.reduce(0) { $0 << 8 | Int($1.value) }
+            let key = try #require(keys.indices.contains(index - 1) ? keys[index - 1] : nil)
+            values[key] = item.values.first?.text
+        }
+    }
+
+    /// `tabla.m4a` with its iTunes atoms replaced by keyed `fields`.
+    private static func keyedFile(
+        _ fields: [(String, String)] = [("title", "Keyed title"), ("session_id", foreignValue)]
+    ) throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("MP4Keyed-\(UUID().uuidString).m4a")
         try FileManager.default.copyItem(at: TestBundleResources.shared.tabla_m4a, to: url)
 
-        let fields = [("title", "Keyed title"), ("session_id", foreignValue)]
         let keys = fields.reduce(Data(count: 4) + MP4MoovEditor.be32(UInt32(fields.count))) { table, field in
             table + MP4MoovEditor.Node(type: "mdta", lead: Data(field.0.utf8)).bytes
         }
