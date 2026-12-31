@@ -18,13 +18,19 @@ extension MetaAudioFileDescription {
         /// without it, `error` stands.
         case tagStore(error: any Error)
 
-        /// Only `AVAsset` reads it (MXF); MediaToolbox readers don't serve `AVAudioFile`.
+        /// Read through `AVAsset`: MXF, which `AVAudioFile` refuses, and QuickTime, which it can
+        /// keep open after closing.
         case asset(AudioTrackFormat)
 
         /// Gated on the format's own `supportsMetadata`, not a list of containers.
         init(url: URL, fileType: AudioFileType?) async throws {
             if fileType == .wav {
                 self = .wave
+                return
+            }
+
+            if let format = await AudioTrackReader.quickTimeFormat(of: url) {
+                self = .asset(format)
                 return
             }
 
