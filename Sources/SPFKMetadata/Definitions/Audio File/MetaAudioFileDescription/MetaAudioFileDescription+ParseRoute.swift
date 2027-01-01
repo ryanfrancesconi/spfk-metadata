@@ -29,7 +29,7 @@ extension MetaAudioFileDescription {
                 return
             }
 
-            if let format = await AudioTrackReader.quickTimeFormat(of: url) {
+            if fileType?.mayHoldQuickTimeMovie != false, let format = await AudioTrackReader.quickTimeFormat(of: url) {
                 self = .asset(format)
                 return
             }
@@ -72,6 +72,17 @@ extension MetaAudioFileDescription {
             case .tagStore: 0
             case let .asset(format): format.frameCount
             }
+        }
+    }
+}
+
+extension AudioFileType {
+    /// Whether a file typed by `AudioFileType(url:)` can be a QuickTime movie Core Audio opens: one may
+    /// carry any MP4 name, and Core Audio refuses it under any other.
+    fileprivate var mayHoldQuickTimeMovie: Bool {
+        switch self {
+        case .mov, .mp4, .m4a, .m4b, .m4v: true
+        default: false
         }
     }
 }
