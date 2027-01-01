@@ -35,4 +35,16 @@ enum IOCounters {
             throw BenchError("clonefile \(source.lastPathComponent): \(String(cString: strerror(errno)))")
         }
     }
+
+    /// Rewrites the first byte of a fresh clone with itself. A clone's first write copies its extent
+    /// list, which costs more the more fragmented the disk was; an ordinary file's never does.
+    static func settle(_ clone: URL) throws {
+        let descriptor = open(clone.path, O_RDWR)
+        var byte: UInt8 = 0
+        defer { if descriptor >= 0 { close(descriptor) } }
+
+        guard descriptor >= 0, pread(descriptor, &byte, 1, 0) == 1, pwrite(descriptor, &byte, 1, 0) == 1 else {
+            throw BenchError("settle \(clone.lastPathComponent): \(String(cString: strerror(errno)))")
+        }
+    }
 }

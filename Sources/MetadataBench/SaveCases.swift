@@ -6,8 +6,8 @@ import SPFKMetadata
 import SPFKMetadataBase
 
 /// The parse and save measurements every format's cases share. A parse counts the opens it made;
-/// a save counts the KiB it wrote. Every save runs on a fresh APFS clone of its master, so a "first
-/// save" is always one - and the master's pages are cached, so these are warm-cache numbers.
+/// a save counts the KiB it wrote. Every save runs on a fresh APFS clone of its master, its first
+/// write already made, so a "first save" is always one - and the master's pages are cached, so these are warm-cache numbers.
 struct SaveCases {
     let directory: URL
     let coverURL: URL
@@ -40,6 +40,7 @@ struct SaveCases {
 
         await run.measure(id, iterations: iterations, warmup: warmup, prepare: {
             try IOCounters.clone(master, to: work)
+            try IOCounters.settle(work)
             var description = try await MetaAudioFileDescription(parsing: work)
             if firstSave {
                 try edit(&description)
